@@ -1,0 +1,486 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151a18"><meta name="description" content="WOW Bike cycling simulator.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2712%27 fill=%27%23151a18%27/%3E%3Ctext x=%2732%27 y=%2746%27 text-anchor=%27middle%27 font-size=%2746%27 fill=%27%23dfbf7f%27%3EW%3C/text%3E%3C/svg%3E">
+  <title>WOW Bike OSM GPU | Migration build</title><script type="importmap">{"imports":{"three":"./vendor/three.webgpu.js","three/webgpu":"./vendor/three.webgpu.js","three/tsl":"./vendor/three.tsl.js"}}</script><link rel="stylesheet" href="./style.css?v=vegetation-startup1"><link rel="stylesheet" href="./quest-ui.css?v=0.1.0-alpha.3-outland">
+  <link rel="stylesheet" href="./vendor/leaflet.css"><link rel="stylesheet" href="./earth.css?v=route-library1">
+  <style>
+    #vigo-nav{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:18;background:#14201fee;border:1px solid #e6d3a768;border-radius:9px;padding:5px;white-space:nowrap;box-shadow:0 3px 14px #0004}
+    #vigo-nav a,#vigo-nav button{display:inline-block;color:#fff4d8;font:600 13px system-ui;text-decoration:none;padding:8px 10px;border:none;border-radius:5px;cursor:pointer;background:transparent}
+    #vigo-nav select{color:#fff4d8;background:#30473e;border:1px solid #e6d3a736;border-radius:5px;font:600 13px system-ui;padding:7px;max-width:31vw}
+    #vigo-nav [hidden]{display:none}
+    @media(max-width:640px){#vigo-nav{white-space:normal!important;text-align:center;width:94vw}#vigo-nav select{font-size:11px;max-width:40vw}}
+    #vigo-nav a:hover,#vigo-nav a[aria-current]{background:#364d46}
+    #vigo-nav button{color:#222921;background:#ebc785}
+    @media(max-width:950px){#vigo-nav{top:auto;bottom:110px}#vigo-nav a,#vigo-nav button{font-size:11px;padding:6px}}
+  </style>
+  <style>
+    #scout-panel:not([hidden]){position:fixed;z-index:12;top:66px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:8px 12px;border:1px solid #827350;border-radius:6px;color:#f4dfae;background:#101e19eb;font:14px/1.6 system-ui;text-align:center}
+    #return-bike{background:#e5c785;color:#1b201c;border:0;border-radius:4px;padding:5px 9px;margin-left:10px;cursor:pointer;font-weight:600}
+    #power-panel .osm-ranges .graphics-controls{margin-top:0;gap:12px}
+    #power-panel .osm-ranges label{margin-bottom:4px}
+    #power-panel .osm-ranges p{font-size:13px;line-height:1.45;margin:6px 0;color:#dccda8}
+    #power-panel .graphics-settings .route-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+    #power-panel .expert-graphics summary{font-weight:600}
+  </style>
+</head>
+<body class="joining forever-preview">
+  <aside id="scout-panel" hidden>
+    <strong>Fly mode</strong> · WASD move · Q down · E up · Shift boost · Mouse look · Esc releases mouse · Click scene to resume
+    <button id="return-bike" type="button">Return to bike</button>
+  </aside>
+  <div id="graphics-context-notice" role="alert" hidden style="position:fixed;top:42%;left:50%;transform:translate(-50%,-50%);z-index:90;max-width: min(460px,85vw);padding:16px 20px;background:#14201fee;color:#fff4d8;border:1px solid #e6d3a768;border-radius:8px;box-shadow:0 3px 14px #0006;text-align:center;pointer-events:none"></div>
+  <canvas id="world" tabindex="0" aria-label="Cycling terrain. Hold W or up arrow for 200 watts (400 above 20% gradient), hold Shift for 1000 watts; release to coast; S or down arrow reverses; Space jumps; A/D or left/right arrows steer; mouse looks; V changes camera."></canvas>
+  <nav id="vigo-nav" hidden aria-label="Cycling tours"><button id="vigo-tour" type="button">Ride tour</button>
+    <span id="tour-links" hidden><span id="island-label" style="color:#ffe8b6;font:600 13px system-ui;padding:0 10px" hidden>Sa Calobra · 110 km</span><select id="tour-track" aria-label="Uploaded GPX track"><option value="1">GPX 1 · 110.59 km</option><option value="2">GPX 2 · 111.20 km</option></select>
+    <select id="tour-stop" aria-label="Start from"></select><a id="tour-vigo" href="?vigo=start">Vigo preview</a></span>
+    <span id="preview-links"><a href="?gpx=1">Full GPX</a><a href="?vigo=start">Start</a><a href="?vigo=lift">Cable car</a><a href="?vigo=bridge">Bridge</a><a href="?vigo=tunnel">Tunnel</a><a href="?vigo=village">Village</a><a href="?vigo=church">Church</a></span></nav>
+  <main>
+    <p id="load-status" class="sr-only" role="status">Loading terrain…</p>
+    <aside id="quest-tracker" class="quest-tracker" aria-label="Quest objectives" hidden>
+      <div class="quest-tracker-head"><span aria-hidden="true">!</span><strong>Quest Log</strong><button id="quest-journal" type="button" aria-controls="quest-window">Details</button></div>
+      <strong id="quest-tracker-title"></strong><p id="quest-objective" role="status"></p><span id="quest-clock" hidden></span>
+    </aside>
+    <section id="quest-window" class="quest-window" aria-labelledby="quest-window-title" hidden>
+      <header><span id="quest-seal" class="quest-seal" aria-hidden="true">!</span><div><strong id="quest-npc"></strong><p id="quest-window-state" role="status"></p></div><button id="quest-close" class="quest-close" type="button" aria-label="Close quest details">×</button></header>
+      <div class="quest-content"><h2 id="quest-window-title"></h2><p id="quest-route-detail" class="quest-route-detail"></p><p id="quest-time-detail" class="quest-time-detail"></p><p id="quest-description"></p><h3>Quest Objectives</h3><p id="quest-window-objective"></p><h3>Rewards</h3><p id="quest-reward" class="quest-reward"></p><p id="quest-next" class="quest-next"></p></div>
+      <footer><button id="quest-retry" type="button" hidden>Return to giver</button><button id="quest-continue" type="button">Close</button><button id="quest-accept" type="button" hidden>Accept</button></footer>
+    </section>
+    <div id="dock-travel-panel" class="dock-travel-panel" role="dialog" aria-modal="true" aria-labelledby="dock-title" hidden><section class="dock-travel-card"><h2 id="dock-title">Dock travel</h2><p id="dock-origin"></p><p>Travel immediately. Your workout continues at the destination.</p><div id="dock-destinations" class="dock-destinations"></div><footer><button id="dock-close" type="button">Stay here</button></footer></section></div>
+    <aside id="ship-hud" class="ship-hud wow-frame" aria-label="Dock travel" hidden><strong id="ship-title"></strong><p id="ship-status" role="status"></p><button id="ship-action" type="button" hidden>Board ship</button><button id="ship-retry" type="button" hidden>Retry arrival</button></aside>
+    <div class="quest-xp-wrap"><div id="quest-xp-gain" class="quest-xp-gain" role="status"></div><div id="quest-xp" class="quest-xp" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuemax="400" aria-valuenow="0"><div id="quest-xp-fill" class="quest-xp-fill"></div><div class="quest-xp-ticks"></div><span id="quest-xp-label" class="quest-xp-label">Level 1 · 0 / 400 XP</span></div></div>
+    <div id="quest-level-up" class="quest-level-up" role="status" hidden><strong>LEVEL UP!</strong><span id="quest-level-number"></span></div>
+    <div id="grass-comparison" hidden style="position:fixed;inset:0;pointer-events:none;z-index:5;font:600 13px system-ui;color:#fff">
+      <div style="position:absolute;left:50%;height:100%;border-left:1px solid #fff8"></div>
+      <div style="position:absolute;top:14%;right:51%;padding:6px 12px;border-radius:4px;background:#172621dd;text-align:right" id="grass-left">WoW mix</div>
+      <div style="position:absolute;top:14%;left:51%;padding:6px 12px;border-radius:4px;background:#172621dd" id="grass-right">Original</div>
+    </div>
+    <div id="toast" class="toast" role="status" hidden></div>
+    <span id="course-status" class="course-status" role="status" hidden></span>
+    <progress id="route-progress" class="route-progress" max="1" value="0" aria-label="Route progress" hidden></progress>
+    <aside class="ride-instruments" aria-label="Speed, power and heart rate">
+      <div class="metric"><strong id="speed">0</strong><small>km/h</small></div>
+      <div id="power-readout" class="metric" hidden><strong id="power">0</strong><small>W</small></div>
+      <div id="heart-rate-readout" class="metric" hidden><strong id="heart-rate">—</strong><small>bpm</small></div>
+    </aside>
+    <div class="speed-readout cadence-instrument"><div id="erg-controls" class="erg-target-readout" hidden aria-label="ERG target power"><span>TARGET</span><strong><output id="erg-hud-target" aria-live="polite">200</output> <small>W</small></strong></div><strong id="cadence-readout" hidden><b id="cadence">—</b> <small>rpm</small></strong><span id="fps-readout" class="fps-readout"><b id="fps">—</b> <small>fps</small><span id="world-coordinates" class="world-coordinates" aria-label="GPS coordinates (latitude, longitude)"></span></span><span id="gear" class="sr-only" aria-live="polite" aria-atomic="true">52/23</span></div>
+    <div id="zone-title" class="zone-title" role="status" hidden></div>
+    <aside class="map-panel" aria-label="Terrain minimap">
+      <header class="minimap-header"><span id="current-area">Azeroth</span><time id="minimap-clock" datetime="12:00">12:00</time></header>
+      <div id="minimap-daylight" class="minimap-daylight" aria-hidden="true"><span id="minimap-celestial">☀</span></div>
+      <div class="map-heading sr-only"><span id="map-name">CHOOSE A LOCATION</span><span id="tile-coordinate">—</span></div>
+      <canvas id="minimap" width="210" height="174" aria-label="Rotating minimap with compass and riders; plus and minus zoom from 20 metres to 5 kilometres radius"></canvas>
+      <div class="map-legend sr-only"><span id="ride-status" role="status" aria-live="polite">Not connected</span><span id="map-range">100 m</span></div>
+    </aside>
+    <aside class="ride-left telemetry" aria-label="Front gear and climbing telemetry">
+      <div id="front-gear-metric" class="metric gear-metric"><div id="gear-front-value" class="gear-indicator front-gears" role="img" aria-label="Front chainring"></div></div>
+      <div class="metric incline"><span class="sr-only">INCLINE</span><strong id="incline">—</strong></div>
+      <div class="metric"><span class="sr-only">ELEVATION GAIN</span><strong id="elevation-gain">0 <small>m</small></strong></div>
+    </aside>
+    <aside class="ride-right telemetry" aria-label="Rear gear and ride totals">
+      <div id="rear-gear-metric" class="metric gear-metric"><div id="gear-back-value" class="gear-indicator rear-gears" role="img" aria-label="Rear cassette"></div></div>
+      <div class="metric"><span class="sr-only">DURATION</span><strong id="duration">0:00:00</strong></div>
+      <div class="metric"><span class="sr-only">DISTANCE</span><strong id="distance">0.00 <small>km</small></strong></div>
+    </aside>
+    <div class="route-tools"><div id="ride-end-actions" hidden><button id="mobile-ride-tour" class="mobile-ride-tour" type="button" aria-pressed="false" hidden>Ride tour</button><button id="take-screenshot" type="button">Screenshot</button><aside class="auto-pilot-controls" aria-label="Auto pilot" hidden><button id="auto-pilot" type="button" aria-pressed="false" disabled>Auto pilot</button><span id="auto-pilot-status" class="sr-only" role="status" aria-live="polite">Choose a route to use Auto pilot</span></aside></div><button id="edit-course" type="button" hidden disabled>Choose location</button><div id="hud-mode-actions" class="hud-mode-actions"><button id="computer-map" type="button" aria-keyshortcuts="M" aria-label="Open map" title="OpenStreetMap (Shift+M)" hidden>Map</button><button id="hud-trainer-mode" type="button" aria-pressed="false" title="Switch to ERG mode">Incline</button><button id="open-power" type="button" aria-haspopup="dialog" aria-controls="power-panel">Settings</button></div></div>
+
+    <button id="pedal-button" class="pedal-button" type="button" aria-label="Drag up to accelerate, down to brake then reverse, left or right to steer" aria-pressed="false" disabled><span id="pedal-label">DRAG TO RIDE</span><small id="pedal-hint">↑ accelerate · ↓ brake/reverse · ←/→ steer</small></button>
+    <aside id="course-editor" class="course-editor" aria-labelledby="editor-title" hidden>
+      <span class="editor-kicker">FLY MODE</span><h2 id="editor-title">Course editor</h2>
+      <p class="editor-help">WASD / arrows move · Q/E down/up · Shift fast<br>Right-drag to look · F chooses another location</p>
+      <p id="editor-loading" role="status">Loading course…</p>
+      <fieldset id="editor-controls" disabled><legend class="sr-only">Course props</legend>
+        <div class="editor-actions"><button id="editor-select" type="button" aria-pressed="true">Select (1)</button><button id="editor-place" type="button" aria-pressed="false">Place (2)</button></div>
+        <label for="editor-prop">New prop</label><select id="editor-prop"><option value="bale-189810">Hay bale</option><option value="bale-202697">Short hay row</option><option value="bale-202698">Medium hay row</option><option value="bale-202695">Long hay row</option><option value="left">Left arrow</option><option value="right">Right arrow</option><option value="straight">Straight arrow</option></select>
+        <p id="editor-selection">Click a bale or arrow to select it</p>
+        <div class="editor-transform"><label>Rotation °<input id="editor-angle" type="number" step="15" value="0"></label><label>Size ×<input id="editor-scale" type="number" min=".25" max="4" step=".1" value="1.5"></label></div>
+        <div class="editor-actions"><button id="editor-rotate-left" type="button" aria-label="Rotate counterclockwise 15 degrees">↶ 15°</button><button id="editor-rotate-right" type="button" aria-label="Rotate clockwise 15 degrees">↷ 15°</button><button id="editor-align" type="button">Face camera</button></div>
+        <div class="editor-actions"><button id="editor-move" type="button" aria-pressed="false" disabled>Move selected</button><button id="editor-delete" type="button" disabled>Delete</button></div>
+        <div class="editor-actions"><button id="editor-undo" type="button" disabled>Undo</button><button id="editor-redo" type="button" disabled>Redo</button><button id="editor-original" type="button">Restore original</button></div>
+        <div class="editor-actions editor-files"><button id="editor-export" type="button">Export course</button><button id="editor-import" type="button">Import course</button><input id="editor-file" type="file" accept="application/json,.json" hidden></div>
+        <p class="editor-help">Edits save on this device. Export the course file to back it up or upload it for everyone.<br>Comma / period rotate · Delete removes · Ctrl+Z undoes</p>
+      </fieldset><p id="editor-status" class="editor-status" role="status"></p>
+    </aside>
+  </main>
+  <section id="join-panel" class="join-panel" aria-labelledby="join-title">
+    <form id="join-form" class="join-card wow-frame">
+      <h1 id="join-title" class="menu-plaque">WOW Bike OSM GPU</h1>
+      <label for="rider-name" class="sr-only">Enter Your Name</label>
+      <input id="rider-name" name="name" type="text" maxlength="24" required autocomplete="nickname" placeholder="Enter Your Name" autofocus>
+      <nav class="welcome-actions" aria-label="Main menu">
+        <button id="join-planner" type="button">Map</button>
+        <button id="browse-routes" type="button">Routes</button>
+      </nav>
+      <section class="lobby-roster" aria-label="Online players"><table><thead><tr><th>Name</th><th>Location</th></tr></thead><tbody id="lobby-riders"></tbody></table><p id="lobby-status" role="status">Loading players…</p></section>
+      <button id="join-bike-fit" class="welcome-pairing" type="button">Bike fit</button>
+      <button id="join-power" class="welcome-pairing" type="button" aria-haspopup="dialog" aria-controls="power-panel">Settings</button>
+      <details class="menu-credits" id="menu-credits">
+        <summary>Credits &amp; data sources</summary>
+        <p>Map &amp; elevation: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> · <a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">Mapterhorn</a>.</p>
+        <p>Vegetation evidence: <a href="https://esa-worldcover.org/en/data-access" target="_blank" rel="noopener">ESA WorldCover 2021</a> (modified Copernicus Sentinel data processed by ESA WorldCover consortium) · <a href="https://doi.org/10.3929/ethz-b-000609802" target="_blank" rel="noopener">Lang et al., Global Canopy Height 2020, ETH Zurich</a> (CC BY 4.0, Esri image service) · <a href="https://ecoregions2017.appspot.com/" target="_blank" rel="noopener">RESOLVE Ecoregions 2017</a> · <a href="https://www.inaturalist.org/" target="_blank" rel="noopener">iNaturalist</a> research-grade observation counts (species presence evidence).</p>
+        <p>Imagery: <a href="https://s2maps.eu/" target="_blank" rel="noopener">Sentinel-2 cloudless 2016 by EOX IT Services GmbH</a> (modified Copernicus Sentinel data 2016 and 2017) · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Regional imagery where available: USDA NAIP / USGS · © IGN BD ORTHO · <a href="https://pnoa.ign.es/" target="_blank" rel="noopener">© IGN/CNIG España – PNOA</a> (CC BY 4.0) · GeoDanmark / Klimadatastyrelsen.</p>
+        <p>Procedural vegetation: <a href="https://github.com/SamG-Coder/ProcThreeTree" target="_blank" rel="noopener">ProcThreeTree</a> (SamG-Coder and contributors, MIT).</p>
+        <p>Live traffic: <a href="https://www.adsb.lol/" target="_blank" rel="noopener">ADSB.lol</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL</a>) · <a href="https://openaprs.ai/" target="_blank" rel="noopener">OpenAPRS AIS</a>.</p>
+      </details>
+      <button type="submit" hidden tabindex="-1"></button><div id="start-actions" hidden><button id="join-button" type="submit" disabled>Start ride</button></div>
+      <div hidden><p id="join-description"></p><span id="cache-size"></span><p id="cache-status"></p><button id="keep-assets" type="button"></button><button id="clear-assets" type="button"></button><p id="join-status" role="status"></p></div>
+    </form>
+  </section>
+  <section id="bike-fit-panel" class="routes-panel" role="dialog" aria-modal="true" aria-labelledby="bike-fit-title" hidden>
+    <div class="route-card bike-fit-card">
+      <h2 id="bike-fit-title" class="menu-plaque">Bike fit</h2>
+      <button id="close-bike-fit" class="close-routes" type="button" aria-label="Close Bike fit">×</button>
+      <div id="bike-fit-stage" class="bike-fit-stage" role="img" aria-label="Side view of the rider and bicycle"></div>
+      <p id="bike-fit-status" role="status"></p>
+      <div id="horse-setting"><label class="trainer-follow"><input id="horse-enabled" type="checkbox"> Horse</label><p id="horse-setting-status" role="status" hidden></p></div>
+      <section class="bike-fit-face" aria-labelledby="face-title">
+        <h3 id="face-title">Rider face</h3>
+        <div class="face-capture-stage" id="face-camera" hidden>
+          <video id="face-video" playsinline muted aria-label="Camera preview"></video>
+          <div class="face-capture-guide" aria-hidden="true">
+            <span class="face-guide-eye face-guide-eye-left"></span>
+            <span class="face-guide-eye face-guide-eye-right"></span>
+            <span class="face-guide-nose"></span>
+            <span class="face-guide-lips"></span>
+          </div>
+          <button id="face-capture" type="button" disabled>Take photo</button>
+        </div>
+        <p id="face-status" role="status"></p>
+        <div id="face-adjustments" hidden>
+          <label for="face-eye-spacing">
+            Photo eye spacing <output id="face-eye-spacing-value" for="face-eye-spacing">100%</output>
+            <input id="face-eye-spacing" type="range" min="85" max="115" value="100">
+          </label>
+          <label for="face-eye-mouth-spacing">
+            Eye–mouth spacing <output id="face-eye-mouth-spacing-value" for="face-eye-mouth-spacing">100%</output>
+            <input id="face-eye-mouth-spacing" type="range" min="75" max="125" value="100">
+          </label>
+          <label for="face-vertical">
+            Photo up/down <output id="face-vertical-value" for="face-vertical">0%</output>
+            <input id="face-vertical" type="range" min="-10" max="10" value="0">
+          </label>
+        </div>
+        <div id="face-review" class="face-actions" hidden>
+          <button id="face-retake" type="button">Retake photo</button>
+          <button id="face-save" type="button">Save face</button>
+        </div>
+        <div class="face-actions">
+          <button id="face-start" type="button">Take face photo</button>
+          <button id="face-share" type="button" hidden>Share face with riders</button>
+          <button id="face-remove" type="button" hidden>Remove face</button>
+          <button id="face-cancel" type="button" hidden>Cancel</button>
+        </div>
+      </section>
+      <label for="bike-fit-aero">Aero <output id="bike-fit-value" for="bike-fit-aero">0%</output></label>
+      <input id="bike-fit-aero" type="range" min="0" max="150" value="0">
+      <label for="bike-fit-paint">Frame finish</label>
+      <select id="bike-fit-paint">
+        <option value="original">Original</option>
+        <option value="luxter-venice">Borealis Luxter Venice</option>
+        <option value="luxter-blue">Borealis Luxter Blue</option>
+        <option value="luxter-red-black">Borealis Luxter Red Black</option>
+        <option value="green-purple">Green Purple</option>
+      </select>
+    </div>
+  </section>
+  <section id="app-loading" class="routes-panel app-loading" aria-labelledby="app-loading-title"><div class="route-card loading-card" role="status"><h2 id="app-loading-title" class="menu-plaque">Loading WOW Bike</h2><p id="app-loading-status">Opening saved assets...</p><div class="loading-pulse" aria-hidden="true"></div></div></section>
+  <section id="ride-loading" class="routes-panel" hidden aria-labelledby="loading-title"><div class="route-card loading-card"><h2 id="loading-title" class="menu-plaque">Loading world</h2><p id="loading-status" role="status">Loading world...</p><progress id="loading-progress" max="100" value="0" aria-label="World loading progress"></progress><dl id="map-load-details" class="map-load-details" hidden>
+      <dt>OpenStreetMap</dt><dd id="map-loading-osm">Waiting</dd>
+      <dt>Terrain elevation</dt><dd id="map-loading-terrain">Waiting</dd>
+      <dt>Satellite imagery</dt><dd id="map-loading-satellite">Waiting</dd>
+      </dl><p id="map-cache-status" hidden>Map storage unavailable; streaming directly.</p><section id="vegetation-loading" hidden aria-labelledby="vegetation-loading-title"><h3 id="vegetation-loading-title">Vegetation pre-bake</h3><p id="vegetation-loading-phase">3D rendering paused until vegetation is ready.</p><div id="vegetation-loading-summary" role="status">Planning the starting tile...</div><progress id="vegetation-loading-progress" max="1" value="0" aria-label="Vegetation baking progress"></progress><dl id="vegetation-loading-types" class="map-load-details"></dl><p id="vegetation-loading-active"></p><details id="vegetation-loading-models"><summary>Model and plant recipe list</summary><dl id="vegetation-loading-model-list" class="map-load-details"></dl></details></section><p id="loading-details"></p><button id="start-available" type="button" hidden>Start with available scenery</button><button id="retry-world-load" type="button" hidden>Retry loading</button><button id="cancel-start" type="button">Back</button></div></section>
+  <aside id="trial-status" class="segment-hud trial-status" hidden>
+    <div class="trial-heading"><span id="segment-hud" role="status"></span></div>
+    <div class="trial-metrics wow-menu-frame">
+      <span id="trial-time" aria-label="Elapsed time">0:00</span>
+      <div class="trial-profile"><canvas id="trial-profile" role="img" aria-label="Elevation profile"></canvas><progress id="trial-progress" class="sr-only" max="1" value="0" aria-label="Route progress"></progress></div>
+      <span id="trial-remaining" aria-label="Remaining distance">0.00 km</span><button id="trial-cancel" class="wow-menu-button" type="button">Cancel</button><span id="trial-percent" class="sr-only">0%</span>
+    </div>
+  </aside>
+  <section id="summary-panel" class="routes-panel summary-panel" hidden aria-labelledby="summary-title">
+    <div class="route-card summary-card" role="dialog" aria-modal="true" aria-labelledby="summary-title"><div class="summary-overview"><div class="summary-overview-details"><span class="join-kicker" id="summary-location">AZEROTH</span><h2 id="summary-title">Ride complete</h2>
+      <div class="summary-stats"><div><span>Ride time</span><strong id="summary-time">—</strong></div><div><span>Average speed</span><strong id="summary-speed">—</strong></div><div><span>Average power</span><strong id="summary-power">—</strong></div><div><span>Average heart rate</span><strong id="summary-heart">—</strong></div><div><span>Distance</span><strong id="summary-distance">—</strong></div><div><span>Elevation gain</span><strong id="summary-elevation">—</strong></div></div>
+      </div><section class="summary-route-section" aria-labelledby="summary-route-heading"><h3 id="summary-route-heading" class="sr-only">Your route</h3><select id="summary-map-continent" aria-label="Ride map continent" hidden></select><canvas id="summary-route-map" class="summary-route-map" width="1600" height="1280" role="img" aria-label="Ridden route from start to finish"></canvas><p class="route-trace-key"><span class="trace-start">Start</span><span class="trace-finish">Finish</span></p></section></div>
+      <div class="summary-actions"><button id="summary-save-image" type="button">Save Screenshot</button><button id="summary-save-tcx" type="button">Export Ride .TCX</button></div>
+      <p id="summary-image-status" role="status" hidden></p><p id="summary-tcx-status" role="status" hidden></p>
+      <section class="summary-zones" aria-label="Time in training zones"><details class="summary-fold"><summary>Power zones</summary><div id="summary-power-zones" class="zone-panel"></div></details><details class="summary-fold"><summary>Heart rate zones</summary><div id="summary-heart-zones" class="zone-panel"></div></details></section>
+      <details id="summary-segments" class="summary-fold"><summary>Segments <span id="summary-segment-count">0</span></summary><p id="summary-segments-empty">No segments completed this ride.</p><div id="summary-segment-table" class="segment-table-wrap" hidden><table class="segment-table"><thead><tr><th>Segment</th><th>Distance</th><th>Time</th><th>Speed</th><th>Avg. gradient</th><th>Avg. power</th><th>Avg. heart rate</th></tr></thead><tbody id="summary-segment-results"></tbody></table></div><button id="summary-retry-segments" type="button">Retry unsaved results</button></details>
+      <p id="summary-elapsed"></p><form id="summary-route-form" class="summary-route-form"><label for="summary-route-name">Route name</label><div class="route-actions"><input id="summary-route-name" maxlength="64" required placeholder="Name your route"><button id="summary-save-route" type="submit">Save route</button><button id="summary-export-gpx" type="button" hidden>Export GPX</button></div><p id="summary-route-status" role="status"></p></form><details class="summary-fold"><summary>Elevation profile <small>m</small></summary><svg id="summary-elevation-chart" class="ride-chart"></svg></details><details class="summary-fold"><summary>Heart rate <small>bpm</small></summary><svg id="summary-heart-chart" class="ride-chart heart-chart"></svg></details><button id="summary-close" type="button">Back</button>
+    </div>
+  </section>
+  <section id="routes-panel" class="routes-panel" hidden aria-labelledby="routes-title">
+    <div class="route-card" role="dialog" aria-modal="true" aria-labelledby="routes-title">
+      <button id="close-routes" class="close-routes" type="button" aria-label="Close routes">×</button>
+      <h2 id="routes-title" class="menu-plaque">Routes</h2>
+      <div id="earth-routes">
+        <div class="ride-option" id="preset-mallorca">
+          <div><h3>Mallorca 130</h3><span>Cap de Formentor to Andratx · 130.1 km</span></div>
+          <div class="route-choices"><button type="button" id="view-130" aria-label="View Mallorca 130 on map">Map</button>
+          <button type="button" id="ride-130" aria-label="Ride Mallorca 130">Ride</button><button type="button" id="delete-130" aria-label="Delete Mallorca 130 from your routes">Delete</button></div>
+        </div>
+        <div class="ride-option" id="preset-dolomites">
+          <div><h3>Great Dolomites Road</h3><span>Bolzano to Cortina d’Ampezzo · 110.6 km</span></div>
+          <div class="route-choices"><button type="button" id="ride-alps" aria-label="Ride Great Dolomites Road">Ride</button><button type="button" id="delete-alps" aria-label="Delete Great Dolomites Road from your routes">Delete</button></div>
+        </div>
+        <button id="restore-preset-routes" type="button" hidden>Restore built-in tours</button>
+        <div class="route-list-heading saved-route-heading"><h3>Saved routes</h3></div>
+        <div id="saved-route-list"></div><p id="saved-routes-status" role="status"></p>
+        <div class="ride-option import-gpx">
+          <div><h3>Your GPX</h3><span>Choose a track or route from this device</span></div>
+          <input type="file" id="gpx-file" accept=".gpx,application/gpx+xml" hidden>
+          <button type="button" id="choose-gpx">Upload GPX</button>
+        </div>
+        <div id="gpx-review" hidden>
+          <select id="track-choice" aria-label="GPX track"></select>
+          <button id="review-gpx" type="button">View map</button>
+          <button id="ride-gpx" type="button">Ride GPX</button>
+          <input id="gpx-save-name" type="text" maxlength="70" aria-label="Saved GPX route name" placeholder="Route name">
+          <button id="save-gpx" type="button">Save route</button>
+        </div>
+        <p id="gpx-result" role="status"></p>
+        <small>Saved routes stay on this device. The map and scenery load online as you ride.</small>
+      </div>
+      <button id="routes-planner" type="button">Map</button> <button id="stop-following" type="button" hidden>Stop following route</button><div id="route-recording-controls">
+      <p id="recording-status"></p><button id="record-route" type="button">Start recording</button>
+      <label for="route-title">Route name</label><input id="route-title" maxlength="64" required placeholder="Name your route">
+      <div class="route-actions"><button id="save-route" type="button" disabled>Save route</button><button id="discard-route" type="button" disabled>Discard recording</button></div>
+      </div><div class="route-list-heading"><h3>Shared routes</h3><div class="route-choices"><button id="restore-shared-routes" type="button" hidden>Show hidden</button><button id="reload-routes" type="button">Refresh</button></div></div>
+      <p id="routes-status" role="status"></p><div id="route-list"></div><button id="more-routes" type="button" hidden>Load more routes</button>
+    </div>
+  </section>
+  <section id="planner-panel" class="routes-panel earth-panel" hidden aria-labelledby="planner-title">
+    <div class="route-card earth-card" role="dialog" aria-modal="true" aria-labelledby="planner-title">
+      <button id="close-planner" class="close-routes" type="button" aria-label="Close map">×</button>
+      <h2 id="planner-title" class="menu-plaque">Map</h2>
+      <form id="earth-search">
+        <input aria-label="Latitude and longitude" id="earth-coords" placeholder="Latitude, longitude" autocomplete="off">
+        <button type="submit">Go</button>
+        <button type="button" id="earth-mallorca">Mallorca</button>
+        <button type="button" id="earth-dolomites">Dolomites</button>
+      </form>
+      <div id="earth-router" role="group" aria-label="Route planning">
+        <button id="earth-plan" type="button" aria-pressed="false">Plan route</button>
+        <div id="earth-saved-tools">
+          <label for="earth-saved-plans">Saved plans</label>
+          <select id="earth-saved-plans"><option value="">No saved routes</option></select>
+          <button id="earth-load-plan" type="button" disabled>Load</button>
+          <button id="earth-delete-plan" type="button" disabled>Delete</button>
+        </div>
+        <div id="earth-plan-tools" hidden>
+          <label for="earth-preference">Cycling preference</label>
+          <select id="earth-preference">
+            <option value="balanced">Balanced</option>
+            <option value="paved">Prefer paved roads</option>
+            <option value="trails">Prefer trails</option>
+          </select>
+          <button id="earth-undo" type="button" disabled>Undo</button>
+          <button id="earth-clear" type="button" disabled>Clear</button>
+          <button id="earth-calculate" type="button" disabled>Calculate route</button>
+          <div id="earth-plan-save-tools" hidden>
+            <label for="earth-route-name">Route name</label>
+            <input id="earth-route-name" type="text" maxlength="70" placeholder="Planned ride" autocomplete="off">
+            <button id="earth-save-plan" type="button">Save route</button>
+            <button id="earth-export-plan" type="button">Export GPX</button>
+          </div>
+        </div>
+      </div>
+      <div id="earth-map" aria-label="OpenStreetMap. Click to select a start or route waypoint."></div>
+      <footer><div><strong id="earth-place">Choose your start</strong><p id="earth-message" role="status"></p></div>
+        <button id="earth-start" type="button" disabled>Start ride</button></footer>
+    </div>
+  </section>
+  <section id="power-panel" class="routes-panel" hidden aria-labelledby="power-title">
+    <div class="route-card power-card" role="dialog" aria-modal="true" aria-labelledby="power-title">
+      <button id="close-power" class="close-routes" type="button" aria-label="Close settings">×</button>
+      <h2 id="power-title" class="menu-plaque">Settings</h2>
+      <div class="pairing-section drivetrain-settings" aria-label="Rider settings">
+        <div class="settings-buttons" role="group" aria-label="Ride mode">
+          <button id="mode-gradient" type="button" aria-pressed="true">Gradient</button>
+          <button id="mode-erg" type="button" aria-pressed="false">ERG</button>
+        </div>
+        <div class="rider-fields">
+          <label for="rider-weight">Rider Weight<input id="rider-weight" name="weight" type="number" min="20" max="300" step="0.1" inputmode="decimal" required value="70" aria-label="Rider Weight (kg)"></label>
+          <label for="rider-ftp">FTP<input id="rider-ftp" type="number" min="1" max="3000" step="1" inputmode="numeric" value="150" aria-label="FTP (W)"></label>
+          <label for="rider-max-hr">Max HR<input id="rider-max-hr" type="number" min="1" max="300" step="1" inputmode="numeric" value="180" aria-label="Max HR (bpm)"></label>
+        </div>
+        <label class="trainer-follow"><input id="virtual-gears" type="checkbox" checked> Virtual gear</label>
+        <div class="cassette-choice"><span id="cassette-label">Cassette range</span>
+          <div class="settings-buttons" role="group" aria-labelledby="cassette-label">
+            <button id="cassette-34" type="button" aria-pressed="true">11-34</button>
+            <button id="cassette-46" type="button" aria-pressed="false">11-46</button>
+          </div>
+        </div>
+      </div>
+      <div class="pairing-section device-pairing" aria-label="Devices">
+        <div class="device-settings">
+          <div class="device-line"><button id="connect-meter" type="button">Connect Trainer</button><div class="meter-readings"><strong><span id="meter-watts">0</span> <small>W</small></strong><strong><span id="meter-rpm">—</span> <small>RPM</small></strong></div></div>
+          <div id="wifi-trainer-settings" hidden>
+            <div class="route-actions kickr-downloads" data-kickr-downloads>
+              <a class="kickr-download" href="./downloads/kickr-wifi-client-windows.zip" download>KICKR wifi client for Windows</a>
+              <a class="kickr-download" href="./downloads/kickr-wifi-client-mac.zip" download>KICKR wifi client for Mac</a>
+            </div>
+            <label for="wifi-trainer-host">Wi-Fi trainer hostname or IP</label>
+            <div class="device-line"><input id="wifi-trainer-host" type="text" list="wifi-trainers" placeholder="Trainer hostname.local" spellcheck="false" autocomplete="off"><button id="connect-wifi-trainer" type="button">Connect via Wi-Fi</button><button id="find-wifi-trainers" type="button">Find trainers</button></div><datalist id="wifi-trainers"></datalist><p id="wifi-discovery-status" role="status" hidden></p>
+          </div>
+          <p id="meter-status" role="status" hidden></p><p id="trainer-status" role="status" hidden></p>
+        </div>
+        <div class="device-settings">
+          <div class="device-line"><button id="connect-heart-rate" type="button">Connect HR</button><div class="meter-readings"><strong><span id="sensor-bpm">—</span> <small>bpm</small></strong></div></div>
+          <p id="heart-rate-status" role="status" hidden></p>
+        </div>
+        <div class="device-settings"><div class="route-actions"><button id="connect-ride" type="button">Connect Zwift Ride</button><button id="connect-click" type="button">Connect Click</button></div><div class="route-actions click-unlock-actions"><button id="unlock-click" type="button" aria-haspopup="dialog" aria-controls="zwift-unlock-dialog">Unlock left Click</button></div><p id="controller-unlock-status" role="status"></p><p id="controller-status" role="status" hidden></p><div id="controller-list"></div></div>
+      </div>
+      <div class="pairing-section graphics-settings"><h3>Graphics</h3>
+        <div class="settings-buttons" role="group" aria-label="Graphics quality">
+          <button id="graphics-low" type="button" aria-pressed="false">Low</button>
+          <button id="graphics-medium" type="button" aria-pressed="true">Medium</button>
+          <button id="graphics-high" type="button" aria-pressed="false">High</button>
+        </div>
+        <div class="expert-graphics osm-ranges">
+          <div class="graphics-controls">
+            <label for="draw-distance">Render distance (m)<input id="draw-distance" type="number" inputmode="numeric" min="250" max="5000" step="1" value="1950" aria-describedby="range-help"></label>
+            <label for="load-distance">Load distance (m)<input id="load-distance" type="number" inputmode="numeric" min="250" max="5000" step="1" value="2400" aria-describedby="range-help"></label>
+            <label for="distant-imagery-range">Detailed satellite range (m)<input id="distant-imagery-range" type="number" inputmode="numeric" min="0" max="30000" step="1" value="16000" aria-describedby="range-help"></label>
+          </div>
+          <p id="range-help">Detailed terrain and preloading support up to 5,000 m. Global satellite backdrop detail extends to 30,000 m (0 disables the distant overlay). Higher ranges use more memory and bandwidth.</p>
+        </div>
+        <div class="expert-graphics osm-ranges">
+          <div class="graphics-controls">
+            <label for="low-satellite-blend">Low-resolution satellite blend <output id="low-satellite-blend-value" for="low-satellite-blend">100%</output><input id="low-satellite-blend" type="range" min="0" max="100" step="1" value="100" aria-describedby="satellite-blend-help"></label>
+          </div>
+          <p id="satellite-blend-help">Adjust global satellite ground colour (including the distant backdrop). Regional high-resolution aerial photos are disabled. Roads, water and wet beach details retain their generated surfaces.</p>
+        </div>
+        <details class="expert-graphics" open><summary>Ground material detail (PBR)</summary>
+          <label class="trainer-follow" for="pbr-enabled"><input id="pbr-enabled" type="checkbox" checked> Enable PBR ground materials</label>
+          <div class="graphics-controls">
+            <label for="pbr-normal-strength">Normal strength <output id="pbr-normal-strength-value" for="pbr-normal-strength">100%</output><input id="pbr-normal-strength" type="range" min="0" max="300" step="5" value="100"></label>
+            <label for="pbr-grass-strength">Grass / forest floor strength <output id="pbr-grass-strength-value" for="pbr-grass-strength">100%</output><input id="pbr-grass-strength" type="range" min="0" max="400" step="5" value="100"></label>
+            <label for="pbr-roughness">Surface roughness <output id="pbr-roughness-value" for="pbr-roughness">100%</output><input id="pbr-roughness" type="range" min="0" max="200" step="5" value="100"></label>
+            <label for="pbr-range">PBR detail distance <output id="pbr-range-value" for="pbr-range">100 m</output><input id="pbr-range" type="range" min="20" max="200" step="5" value="100"></label>
+          </div>
+          <p>Grass strength multiplies the overall normal strength. Lower roughness gives smoother, shinier surfaces. Longer ranges may reduce FPS. Wet sand and water stay flat. Disabling PBR restores basic ground relief.</p>
+          <button type="button" id="pbr-reset">Reset PBR defaults</button>
+        </details>
+        <details class="expert-graphics"><summary>Display &amp; maps</summary>
+          <div class="graphics-controls">
+            <div>
+              <label for="frame-rate-cap">Frame rate cap<select id="frame-rate-cap"><option value="25">25 fps</option><option value="30">30 fps</option><option value="60" selected>60 fps</option></select></label>
+              <label for="render-resolution">Render resolution<select id="render-resolution"><option value="1" selected>100%</option><option value="0.75">75%</option><option value="0.5">50%</option></select></label>
+              <label for="anti-aliasing">Anti-aliasing<select id="anti-aliasing"><option value="0">Off</option><option value="2" selected>2× MSAA</option><option value="4">4× MSAA</option></select></label>
+              <label for="film-grain">Film grain <output id="film-grain-value" for="film-grain">20%</output><input id="film-grain" type="range" min="0" max="100" step="1" value="20"></label>
+              <label class="trainer-follow"><input id="motion-blur" type="checkbox"> Motion blur</label>
+              <label for="motion-blur-intensity">Motion blur intensity <output id="motion-blur-intensity-value" for="motion-blur-intensity">50%</output><input id="motion-blur-intensity" type="range" min="0" max="100" step="1" value="50" disabled></label>
+            </div>
+            <div>
+              <label for="nav-layer">Ride maps<select id="nav-layer"><option value="satellite">Satellite + roads</option><option value="roads">Roads only</option></select></label>
+              <label class="trainer-follow"><input id="cycling-computer-enabled" type="checkbox" checked> GPS cycling computer</label>
+              <label class="trainer-follow"><input id="camera-incline" type="checkbox" checked> Follow terrain incline</label>
+              <label class="trainer-follow"><input id="bike-lean" type="checkbox" checked> Bike lean (auto pilot only)</label>
+            </div>
+          </div>
+        </details>
+        <details class="expert-graphics"><summary>Vegetation &amp; traffic</summary>
+          <div class="graphics-controls">
+            <div>
+              <label for="tree-mode">Trees &amp; shrubs (Shift+Y)<select id="tree-mode"><option value="original">TreeGen forest engine (3D + impostors)</option><option value="impostors">ProcThreeTree (impostors only)</option><option value="classic">Previous procedural trees</option><option value="compare">Compare side by side</option><option value="wow">WoW</option></select></label>
+              <label for="tree-detail" title="TreeGen polygon detail for the currently visible 3D vegetation">3D tree &amp; shrub detail<select id="tree-detail"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></label>
+              <label for="tree-distance" title="Horizontal mesh distance; the last 10% blends into impostors. A fixed model limit can switch trees earlier.">3D to impostor distance <output id="tree-distance-value" for="tree-distance">150 m</output><input id="tree-distance" type="range" min="25" max="500" step="25" value="150"></label>
+              <label for="tree-budget" title="The selected distance is the maximum. A triangle budget limits total detailed geometry; excess trees and shrubs use matching impostors.">3D vegetation triangle budget <select id="tree-budget"><option value="distance" selected>Distance priority — 1.2M triangles</option><option value="8">Mobile — 16k triangles</option><option value="32">Low — 64k triangles</option><option value="80">Medium — 160k triangles</option><option value="160">High — 320k triangles</option><option value="320">Epic — 640k triangles</option></select></label>
+ <label for="grass-mode">Grass (Shift+G)<select id="grass-mode"><option value="treegen">TreeGen streamed grass</option><option value="treegenGeometry">Previous TreeGen 3D grass</option><option value="original">Original cutouts</option><option value="compare">Compare side by side</option><option value="wow">WoW mix</option></select></label>
+            </div>
+            <div>
+              <label for="live-traffic" title="Uses the approximate ride area for public aircraft and ship feeds">Live planes and ships<select id="live-traffic"><option value="on">On</option><option value="off">Off</option></select></label>
+              <small id="traffic-status"></small>
+            </div>
+          </div>
+        </details>
+        <details class="expert-graphics"><summary>Light &amp; weather</summary>
+          <div class="graphics-controls">
+            <div>
+              <label for="world-time">Time of day <output id="world-time-value" for="world-time">12:00</output><input id="world-time" type="range" min="0" max="1439" step="1" value="720"></label>
+              <label class="trainer-follow"><input id="day-night-cycle" type="checkbox" checked> Day-night cycle (fantasy maps)</label>
+              <label class="trainer-follow"><input id="local-time" type="checkbox" checked> Real-time daylight (Earth)</label>
+              <label class="trainer-follow"><input id="weather-effects" type="checkbox" checked> Weather effects</label>
+              <label class="trainer-follow"><input id="wildlife-enabled" type="checkbox" checked> Wildlife</label>
+              <label class="trainer-follow"><input id="bike-lights" type="checkbox" checked> Automatic bike lights</label>
+            </div>
+            <div>
+              <label class="trainer-follow"><input id="zone-fog" type="checkbox" checked> Regional fog</label>
+              <label for="fog-density">Fog density (%)<input id="fog-density" type="number" min="0" max="200" step="1" value="10"></label>
+              <label for="fog-height">Fog height falloff (m)<input id="fog-height" type="number" min="10" max="150" step="1" value="10"></label>
+              <label class="trainer-follow"><input id="canopy-shafts" type="checkbox" checked> Light shafts <small>(requires shadows)</small></label>
+            </div>
+          </div>
+        </details>
+        <details class="expert-graphics"><summary>Shadows</summary>
+          <div class="graphics-controls">
+            <div>
+              <label class="trainer-follow"><input id="shadows-enabled" type="checkbox" checked> Shadows</label>
+              <label for="shadow-mode">Shadow renderer<select id="shadow-mode"><option value="classic">Existing (cascaded)</option><option value="treegen" selected>TreeGen (single PCF map)</option></select></label>
+              <small id="shadow-mode-hint" hidden>One sun map within the near radius. Moving shadows up to 10 Hz; no distant cascade.</small>
+              <label for="shadow-frequency">Moving shadow frequency<select id="shadow-frequency"><option value="1">1 Hz</option><option value="10">10 Hz</option><option value="15">15 Hz</option><option value="30" selected>30 Hz</option><option value="60">60 Hz</option></select></label>
+              <label for="shadow-resolution">Shadow resolution<input id="shadow-resolution" type="number" min="64" max="2048" step="1" value="2048"></label>
+              <label for="shadow-distance">Shadow distance (m)<input id="shadow-distance" type="number" min="40" max="1000" step="10" value="800"></label>
+            </div>
+            <div>
+              <label for="shadow-radius">Near shadow radius (m)<input id="shadow-radius" type="number" min="40" max="1000" step="10" value="100"></label>
+              <label for="shadow-blur">Shadow blur<input id="shadow-blur" type="number" min="0" max="4" step="0.1" value="2"></label>
+              <label for="shadow-intensity">Shadow intensity (%)<input id="shadow-intensity" type="number" min="0" max="100" step="1" value="100"></label>
+            </div>
+          </div>
+        </details>
+        <details class="expert-graphics"><summary>Bloom</summary>
+          <div class="graphics-controls">
+            <div>
+              <label class="trainer-follow"><input id="bloom" type="checkbox" checked> Bloom</label>
+              <label for="bloom-strength">Bloom strength <output id="bloom-strength-value" for="bloom-strength">0.1</output><input id="bloom-strength" type="range" min="0" max="3" step="0.01" value="0.1"></label>
+              <label for="bloom-threshold">Bloom threshold<input id="bloom-threshold" type="number" min="0" max="1" step="0.01" value="0.1"></label>
+            </div>
+            <div>
+              <label for="bloom-radius">Bloom radius<input id="bloom-radius" type="number" min="0" max="1" step="0.01" value="0.5"></label>
+              <label for="bloom-exposure">Bloom exposure<input id="bloom-exposure" type="number" min="0.1" max="2" step="0.01" value="1"></label>
+            </div>
+          </div>
+        </details>
+        <div class="route-actions"><button id="fly-toggle" type="button" class="wow-menu-button" aria-keyshortcuts="Shift+F">Fly mode (Shift+F)</button><button id="report-geometry" class="wow-menu-button" type="button">Report geometry issue (P)</button></div>
+      </div>
+      <div class="route-actions"><button id="resume-meter" type="button">Back</button></div>
+      <div hidden><div id="meter-timing"><p id="packet-timing"></p></div><p id="bluetooth-stage"></p><pre id="bluetooth-log"></pre></div>
+    </div>
+  </section>
+  <dialog id="zwift-unlock-dialog" class="zwift-unlock-dialog" aria-labelledby="click-unlock-title" aria-describedby="click-unlock-description">
+    <div class="route-card click-unlock-card">
+      <button id="click-unlock-close" class="close-routes" type="button" aria-label="Close Click sign-in">×</button>
+      <h2 id="click-unlock-title" class="menu-plaque">Unlock left Click</h2>
+      <p id="click-unlock-description">Sign in with your Zwift account to activate the left Click. Your password is sent to Zwift over HTTPS and is not saved. A temporary login session is held by this server until you sign out or it expires.</p>
+      <form id="click-unlock-form">
+        <label for="click-unlock-email">Zwift email</label><input id="click-unlock-email" type="email" autocomplete="username" required>
+        <label for="click-unlock-password">Zwift password</label><input id="click-unlock-password" type="password" autocomplete="current-password" required>
+        <div class="route-actions"><button id="click-unlock-submit" type="submit">Sign in and activate</button></div>
+      </form>
+      <div id="click-unlock-account" hidden><p>Signed in to Zwift for controller activation.</p><div class="route-actions"><button id="click-unlock-retry" type="button">Retry activation</button><button id="click-unlock-signout" type="button">Sign out</button></div></div>
+      <p id="click-unlock-message" role="status" aria-live="polite"></p>
+      <div class="route-actions"><button id="click-unlock-done" type="button">Done</button></div>
+    </div>
+  </dialog>
+  <aside id="online-rider-panel" class="online-rider-panel" hidden><ul id="online-riders" class="online-riders" aria-label="Online riders and their locations"></ul></aside>
+  <section id="world-chat" class="world-chat" aria-label="World chat" hidden>
+    <div id="chat-log" class="chat-log" role="log" aria-label="Messages from all riders" aria-live="polite" aria-relevant="additions text"></div>
+    <button id="chat-toggle" class="chat-toggle" type="button" aria-controls="chat-form" aria-expanded="false">World chat <span>↵ Enter</span></button>
+    <form id="chat-form" class="chat-form" hidden autocomplete="off"><label class="sr-only" for="chat-input">Message to all riders</label><span aria-hidden="true">[World]</span><input id="chat-input" type="text" maxlength="280" placeholder="Message all riders…" enterkeyhint="send" autocomplete="off"><button type="submit">Send</button></form>
+    <p id="chat-status" class="chat-status" role="status"></p>
+  </section>
+
+  <aside id="segment-leaderboard" class="segment-leaderboard wow-menu-frame" aria-labelledby="segment-leaderboard-name" hidden>
+    <header><h2 id="segment-leaderboard-name">Segment completed</h2><button id="segment-leaderboard-close" class="wow-menu-button" type="button" aria-label="Close segment results">×</button></header>
+    <p id="segment-leaderboard-details"></p>
+    <div class="segment-table-wrap"><table class="segment-table"><thead><tr><th scope="col">#</th><th scope="col">Rider / weight</th><th scope="col">Time</th><th scope="col">Avg. power</th><th scope="col">Avg. heart rate</th></tr></thead><tbody id="segment-leaderboard-rows"></tbody></table></div>
+    <p id="segment-leaderboard-status" role="status" aria-live="polite"></p><button id="segment-leaderboard-retry" class="wow-menu-button" type="button">Retry</button>
+  </aside>
+  <script type="module" src="./app.js?v=vegetation-startup1"></script>
+</body>
+</html>
+
+

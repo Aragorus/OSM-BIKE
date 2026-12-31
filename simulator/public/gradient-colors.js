@@ -1,0 +1,5 @@
+// Percent values here are already scaled for ride effort.
+export const GRADIENT_COLORS=Object.freeze(['#ffffff','#45d769','#f4df4d','#ff9b38','#f05252','#a51d2d']);
+export function gradientColor(percent){if(!Number.isFinite(percent))return GRADIENT_COLORS[0];return GRADIENT_COLORS[percent<4?1:percent<8?2:percent<12?3:percent<20?4:5];}
+// Group neighbouring equal-colour strips to keep long-ride SVGs compact.
+export function elevationBands(points){const bands=[];let previous=null,current=null;for(const point of points){if(!Number.isFinite(point.distance)||!Number.isFinite(point.elevation)){previous=null;current=null;continue;}const distance=previous?point.distance-previous.distance:0;if(previous&&!point.break&&distance>.01){const grade=(point.elevation-previous.elevation)/distance*100,color=gradientColor(grade);if(current&&current.color===color)current.points.push(point);else{current={color,points:[previous,point]};bands.push(current);}}else current=null;previous=point;}return bands;}

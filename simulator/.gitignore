@@ -1,0 +1,11 @@
+node_modules/
+.local/
+*.log
+.env*
+public/assets/
+public/audio/
+public/data/
+public/maps/
+public/models/
+public/preview/
+

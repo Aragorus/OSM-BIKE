@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WOW Bike · vegetation preview</title>
+<style>
+:root{color-scheme:dark;font:14px/1.45 system-ui,sans-serif;background:#191e19;color:#e8e9df}
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+header{height:60px;display:flex;align-items:center;gap:22px;padding:0 22px;background:#242b24;border-bottom:1px solid #495547}
+header strong{font-size:18px;letter-spacing:-.3px}header span{color:#a7b0a1;font-size:12px}
+.tabs{display:flex;gap:5px;margin-left:auto}button,select{font:inherit;color:inherit;background:#303b30;border:1px solid #596859;border-radius:4px;padding:8px 11px;cursor:pointer}
+button:hover,select:hover{background:#3e4b3b}button.active{background:#a8bb87;color:#1b281b;border-color:#a8bb87;font-weight:650}
+main{display:flex;min-height:0;flex:1}
+aside{width:312px;flex-shrink:0;background:#242b24;border-right:1px solid #495547;padding:20px;overflow:auto}
+h2{font-size:15px;margin:0 0 10px}label{display:block;color:#b9c3b4;font-size:12px;margin:15px 0 6px}
+select{width:100%;margin-bottom:8px}.nav,.presets{display:flex;gap:5px}.nav button{flex:1}.presets button{flex:1;padding:6px 3px;font-size:12px}
+#speciesInfo{margin:14px 0 18px;font-size:12px;line-height:1.75;color:#b5c3b0}#speciesInfo strong{font-size:18px;color:#f0f2e7;display:block;font-weight:600;line-height:1.4;margin-bottom:3px}#speciesInfo i{color:#d4d7c8}
+input[type=range]{width:100%;accent-color:#acbe8c}input[type=checkbox]{accent-color:#acbe8c}.check{display:flex;align-items:center;gap:8px;font-size:13px;color:#ced5c6;margin:11px 0}
+hr{border:0;border-top:1px solid #495547;margin:20px 0}.hint{color:#a5b1a0;font-size:12px;margin:12px 0}#status{color:#c3d5a5;font-size:12px;margin-top:12px}
+.stage{position:relative;flex:1;min-width:0;background:#aebfb4;overflow:hidden}.stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}.stage canvas:active{cursor:grabbing}
+.caption{position:absolute;top:17px;left:18px;padding:8px 12px;border-radius:4px;background:#202820df;pointer-events:none;color:#f2f3e7;font-weight:600}
+.caption small{display:block;color:#c4caba;font-weight:400;font-size:12px}.caption.right{left:calc(50% + 17px)}.split{position:absolute;left:50%;top:0;bottom:0;width:1px;background:#626e60;pointer-events:none}
+.stats{position:absolute;left:18px;bottom:16px;background:#232c22dd;border-radius:4px;padding:10px 12px;font-size:12px;color:#d4ddcc;pointer-events:none}.stats.right{left:calc(50% + 17px)}
+#plants{position:absolute;inset:0;background:#d7decd;overflow:auto;color:#182416;padding:20px;display:none}
+#plants h2{color:#3a4936;margin-bottom:14px}#plants section{margin-bottom:24px}#plants .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}#plants .card{padding:9px;text-align:center;background:#b8c5a9;border:1px solid #9fae96;border-radius:5px;font-size:12px}
+#plants .swatch{width:128px;height:128px;max-width:100%;margin:auto;background-repeat:no-repeat;image-rendering:pixelated}
+[hidden]{display:none!important}@media(max-width:850px){aside{width:230px;padding:12px}header{gap:10px;padding:0 10px}header span{display:none}.tabs button{padding:6px}}
+</style></head>
+<body><header><strong>WOW Bike · Vegetation preview</strong><span>ProcThreeTree — on-demand vegetation</span><div class="tabs"><button class="active" data-mode="oldnew">Old vs new</button><button data-mode="compare">Compare LODs</button><button data-mode="forest">Woodland scene</button><button data-mode="plants">Plant cards</button><button onclick="location.href='./proctree-grass-preview.html?v=perf-budget1'">Grass preview</button></div></header>
+<main><aside>
+<div id="speciesControls"><h2>Species</h2><input id="speciesFilter" type="search" placeholder="Name, region or habitat" aria-label="Filter trees and shrubs" style="width:100%;margin-bottom:7px;padding:8px;background:#29392b;color:#e5e9dd;border:1px solid #576851;border-radius:4px"><select id="species" aria-label="Tree species"></select><div id="speciesMatches" class="hint"></div><div class="nav"><button id="prev">← Previous</button><button id="next">Next →</button></div><div id="speciesInfo"></div><hr></div>
+<div id="viewControls"><h2>View</h2><label for="distance">Distance <span id="distanceValue"></span></label><input id="distance" type="range" min="0" max="1000" value="275"><div class="presets"><button data-distance="22">22 m</button><button data-distance="65">65 m</button><button data-distance="170">170 m</button><button data-distance="325">325 m</button></div>
+<label for="angle">Azimuth <span id="angleValue"></span></label><input id="angle" type="range" min="-180" max="180" value="27" step="1">
+<label for="elevation">Elevation <span id="elevationValue"></span></label><input id="elevation" type="range" min="-5" max="75" value="8" step="1">
+<label class="check"><input type="checkbox" id="frame" checked> Keep specimen in frame</label><label class="check"><input type="checkbox" id="spin"> Rotate slowly</label><label class="check"><input type="checkbox" id="shadows" checked> Shadows</label>
+<label class="check" id="standLabel"><input type="checkbox" id="stand"> Compare mixed woodland instead</label><p class="hint" id="viewHint">Drag to orbit. Scroll to change the distance. Both sides use the same scene, lighting and camera.</p><div id="status" role="status">Loading…</div></div>
+<div id="plantControls" hidden><h2>Plant cards</h2><p class="hint">Actual atlas cutouts used by the scenery renderer, shown at their native resolution. Corn and wheat are the multi-stalk field strips.</p></div>
+</aside><section class="stage" id="stage"><div class="caption" id="leftCaption">Previous procedural<small>Original simulator tree library</small></div><div class="caption right" id="rightCaption">ProcThreeTree<small>New simulator tree library</small></div><div class="split" id="split"></div><div class="stats" id="leftStats"></div><div class="stats right" id="rightStats"></div><div id="plants"></div></section></main>
+<script type="module" src="./proctree-preview.js?v=leaf-clusters1"></script></body></html>

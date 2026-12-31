@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WOW Bike OSM · Shopfronts</title>
+<style>
+body{margin:0;background:#292f2e;color:#ffe9bf;font:15px system-ui}canvas{display:block;cursor:grab;touch-action:none}
+nav{display:flex;align-items:center;gap:12px;padding:12px 18px;flex-wrap:wrap;background:#202927}
+button,select{font:inherit;color:inherit;padding:5px 12px;border:1px solid #977e56;border-radius:4px;background:#37413f}
+small{margin-left:auto;color:#dfdbc8}
+</style>
+<nav><strong>Shopfronts</strong><button id="prev" aria-label="Previous shop">←</button><select id="shop"></select><button id="next" aria-label="Next shop">→</button><button id="all">Whole street</button><small>Sample names · Drag to pan · Scroll to zoom</small></nav>
+<script type="module">
+import * as T from './vendor/three.module.js?v=0.1.0-alpha.3-outland';
+import {assetFadeClock} from './asset-fade.js?v=0.1.0-alpha.3-outland';
+import {getArchitectureLibrary} from './architecture.js?v=shore-path1';
+import {detailedBuildings} from './osm-buildings.js?v=ground-parallax-safe1';
+import {readDetail} from './osm-detail.js?v=building-gen1';
+import {buildInfrastructure} from './osm-infrastructure-job.js?v=regional-landscape1';
+const examples=[['bakery','Forn de la Plaça'],['pharmacy','Farmacia del Ponte'],['cafe','Café Llum'],['hairdresser','Luna'],['bicycle','Cicli del Sole'],['florist','Vilde Blomster'],['books','Libri & Co.'],['restaurant','La Terrazza'],['supermarket','Mercat Nou'],['pub','The Fox'],['hotel','Albergo Stella'],['clothes','Atelier A']];
+const $=id=>document.getElementById(id);
+const centre=i=>(i-5.5)*7.9;
+const data=examples.flatMap(([type,name],i)=>{
+ const x=centre(i);
+ $('shop').add(new Option(name+' · '+type,i));
+ const tag=['pharmacy','cafe','restaurant','pub'].includes(type)?'amenity':type==='hotel'?'tourism':'shop';
+ const ring=[[x-3.85,-10],[x+3.85,-10],[x+3.85,0],[x-3.85,0]];
+ if(i%2)ring.reverse();
+ return [{type:'way',id:i+100,tags:{building:'retail','building:levels':String(i%3+2),'roof:shape':'flat'},geometry:ring.concat([ring[0]]).map(([lat,lon])=>({lat,lon}))},
+  {type:'node',id:i+1,lat:x,lon:-1,tags:{[tag]:type,name}}];
+});
+const detail=readDetail(data,{project:p=>p});
+const {houses}=buildInfrastructure({sources:[detail,{ways:[{a:[-60,6],b:[60,6],c:'minor'}]}],east:100,north:100,size:200,vectorHouses:[]});
+const renderer=new T.WebGLRenderer({antialias:true}),scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,.1,250);
+renderer.setPixelRatio(Math.min(1.5,devicePixelRatio));renderer.setClearColor(0xb8d3dd);
+document.body.appendChild(renderer.domElement);
+scene.add(new T.HemisphereLight(0xfff8ec,0xb4aea5,2.1));
+const sun=new T.DirectionalLight(0xffede0,2.05);sun.position.set(-40,70,44);scene.add(sun);
+function block(x,y,z,w,h,d,color){
+ const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color}));
+ m.position.set(x,y,z);scene.add(m);
+}
+block(0,-.22,5,170,.2,110,0x514f4d);block(0,-.1,1.3,96,.2,2.7,0xb4a99b);
+for(let x=-47;x<48;x+=2)block(x,-.06,2.7,1.96,.14,.18,0xcac5b9);
+for(let x=-47;x<48;x+=5)block(x,-.11,6,2.5,.01,.095,0xf5ebca);
+const arch=await getArchitectureLibrary();
+detailedBuildings(scene,houses,()=>0,[],false,{latitude:39.62,longitude:2.74},arch);
+await arch?.ready();assetFadeClock.value+=15;
+let i=2,x=centre(i),distance=12;
+function draw(){
+ const w=innerWidth,h=innerHeight-document.querySelector('nav').offsetHeight;
+ renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();
+ camera.position.set(x+Math.min(distance*.15,2.7),1.75,distance);camera.lookAt(x,2.4,0);renderer.render(scene,camera);
+}
+function pick(j){i=(j+examples.length)%examples.length;$('shop').value=i;x=centre(i);distance=7.8;draw();}
+$('prev').onclick=()=>pick(i-1);$('next').onclick=()=>pick(i+1);$('shop').onchange=e=>pick(+e.target.value);
+$('all').onclick=()=>{x=0;distance=67/camera.aspect*2;draw();};
+window.onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.key==='ArrowRight')pick(i+1);if(e.key==='ArrowLeft')pick(i-1);};
+const el=renderer.domElement;
+el.onpointerdown=e=>el.setPointerCapture(e.pointerId);
+el.onpointermove=e=>{if(el.hasPointerCapture(e.pointerId)){x=Math.min(48,Math.max(-48,x-e.movementX*distance*.001));draw();}};
+el.onwheel=e=>{distance=Math.min(160,Math.max(3,distance*Math.exp(e.deltaY*.001)));draw();};
+window.onresize=draw;$('shop').value=i;draw();
+</script></html>

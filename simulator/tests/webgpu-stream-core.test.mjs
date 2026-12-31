@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {TILE,GRID,ROAD_WIDTH,ROAD_STEPS,terrainHeight,terrainNormal,roadX,tileOrigin,topology,generateCPU} from '../public/webgpu-stream-core.js';
+function mesh(nx,nz,x0,z0,width,road=false){const positions=new Float32Array((nx+1)*(nz+1)*3),normals=new Float32Array(positions.length);generateCPU({nx,nz,x0,z0,width,road,positions,normals});return {positions,normals};}
+const close=(a,b)=>assert.ok(Math.abs(a-b)<.0001,`${a} differs from ${b}`);
+test('terrain tiles share heights and normals across all common edge vertices',()=>{const [x0,z0]=tileOrigin(0,0),a=mesh(GRID,GRID,x0,z0,TILE),b=mesh(GRID,GRID,x0+TILE,z0,TILE),c=mesh(GRID,GRID,x0,z0+TILE,TILE);for(let i=0;i<=GRID;i++){const right=(i*(GRID+1)+GRID)*3,left=i*(GRID+1)*3,top=(GRID*(GRID+1)+i)*3,bottom=i*3;close(a.positions[right+1],b.positions[left+1]);close(a.positions[top+1],c.positions[bottom+1]);for(let k=0;k<3;k++){close(a.normals[right+k],b.normals[left+k]);close(a.normals[top+k],c.normals[bottom+k]);}}});
+test('road conforms to terrain and neighboring road chunks match',()=>{const [x0,z0]=tileOrigin(0,0),a=mesh(8,ROAD_STEPS,x0,z0,ROAD_WIDTH,true),b=mesh(8,ROAD_STEPS,x0,z0+TILE,ROAD_WIDTH,true);for(let j=0;j<=ROAD_STEPS;j++){const k=(j*9+4)*3,z=j*TILE/ROAD_STEPS;close(a.positions[k]+x0,roadX(z));close(a.positions[k+1],terrainHeight(roadX(z),z)+.045);}for(let i=0;i<9;i++)for(let k=0;k<2;k++)close(a.positions[(ROAD_STEPS*9+i)*3+k],b.positions[i*3+k]);});
+test('grid topology is valid and normal vectors are unit length',()=>{const idx=topology(GRID,GRID),count=(GRID+1)**2;assert.equal(idx.length,GRID*GRID*6);assert.ok(idx.every(i=>i<count));for(let i=0;i<10;i++)close(Math.hypot(...terrainNormal(i*27,i*45)),1);});

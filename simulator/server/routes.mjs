@@ -1,0 +1,26 @@
+import {ROAD_LOCATION_IDS} from './road-locations.js';
+const LOCATIONS=new Set([...ROAD_LOCATION_IDS,'orc','human','elf','tauren','dwarf','undead','stormwind-crit','mirage-raceway','crossroad-barrens','crossroad-goldshire','crossroad-brill','crossroad-kharanos','crossroad-razor-hill','crossroad-thelsamar','orgrimmar','ironforge','undercity','thunder-bluff','darnassus']);
+export const MAX_ROUTE_BYTES=2*1024*1024;
+const text=(value,max)=>typeof value==='string'&&value.trim()&&[...value.trim()].length<=max&&!/[<>\p{Cc}\p{Cf}]/u.test(value);
+export function validateRoute(input){
+  if(!input||!/^[a-f0-9]{64}$/.test(input.token||'')||!/^[a-f0-9]{32}$/.test(input.id||''))throw Error('Invalid recording session');
+  if(!text(input.title,64)||!text(input.author,24)||!LOCATIONS.has(input.location))throw Error('Invalid route name, author or location');
+  const points=input.points;if(!Array.isArray(points)||points.length<2||points.length>21601)throw Error('Record at least two samples, up to six hours');let distance=0,gain=0;
+  for(let i=0;i<points.length;i++){const p=points[i];if(!Array.isArray(p)||p.length!==5||!p.every(Number.isFinite)||!Number.isInteger(p[0])||p[0]<0||p[0]>21600||Math.abs(p[1])>18000||p[2]<-5000||p[2]>10000||Math.abs(p[3])>18000||Math.abs(p[4])>1e9)throw Error('Invalid route sample');if(i===0&&p[0]!==0)throw Error('Recording must start at zero');if(i){const a=points[i-1],dt=p[0]-a[0],length=Math.hypot(p[1]-a[1],p[2]-a[2],p[3]-a[3]);if(dt<1||length/dt>80)throw Error('Recording contains a reset or invalid timestamps');distance+=length*.9144;gain+=Math.max(0,p[2]-a[2])*.9144;}}
+  return{id:input.id,title:input.title.trim(),author:input.author.trim(),location:input.location,duration:points.at(-1)[0],distance,gain,sample_count:points.length,points:JSON.stringify(points)};
+}
+const columns='id,title,author,location,created,duration,distance,gain,sample_count';
+export class RouteStore{
+  constructor(db){this.db=db;}
+  async list(location,offset=0){const sql=`SELECT ${columns} FROM saved_routes${location?' WHERE location=?':''} ORDER BY created DESC,id LIMIT 50 OFFSET ?`;return(await this.db.prepare(sql).bind(...(location?[location,offset]:[offset])).all()).results;}
+  async get(id){const row=await this.db.prepare(`SELECT ${columns},points FROM saved_routes WHERE id=?`).bind(id).first();return row?{...row,points:JSON.parse(row.points)}:null;}
+  async save(route,owner,now){const old=await this.db.prepare('SELECT owner FROM saved_routes WHERE id=?').bind(route.id).first();if(old){if(old.owner!==owner)throw Error('Route identifier is already in use');return this.get(route.id);}const recent=await this.db.prepare('SELECT COUNT(*) AS n,MAX(created) AS latest FROM saved_routes WHERE owner=?').bind(owner).first();if(recent.n>=50||recent.latest&&now-recent.latest<10000)throw Error('Please wait before saving another route (50 routes per session)');await this.db.prepare('INSERT INTO saved_routes (id,title,author,owner,location,created,duration,distance,gain,sample_count,points) VALUES (?,?,?,?,?,?,?,?,?,?,?)').bind(route.id,route.title,route.author,owner,route.location,now,route.duration,route.distance,route.gain,route.sample_count,route.points).run();return this.get(route.id);}
+}
+export function createRouteHandler(store){return async request=>{
+  const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'},reply=(data,status=200)=>Response.json(data,{status,headers}),url=new URL(request.url);
+  if(!['GET','POST'].includes(request.method))return reply({error:'GET or POST required'},405);
+  const origin=request.headers.get('origin');if(request.method==='POST'&&origin&&origin!==url.origin)return reply({error:'Same-origin request required'},403);
+  try{if(request.method==='GET'){const id=url.searchParams.get('id');if(id){if(!/^[a-f0-9]{32}$/.test(id))return reply({error:'Invalid route'},400);const route=await store.get(id);return route?reply({route}):reply({error:'Route not found'},404);}const location=url.searchParams.get('location')||null,offset=Number(url.searchParams.get('offset')||0);if(location&&!LOCATIONS.has(location)||!Number.isInteger(offset)||offset<0||offset>10000)return reply({error:'Invalid route filter'},400);const routes=await store.list(location,offset);return reply({routes,nextOffset:routes.length===50?offset+50:null});}
+    let size=0;const parts=[],reader=request.body?.getReader();if(!reader)return reply({error:'Missing route'},400);for(;;){const{done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_ROUTE_BYTES){await reader.cancel();return reply({error:'Route recording is too large'},413);}parts.push(value);}const bytes=new Uint8Array(size);let at=0;for(const p of parts){bytes.set(p,at);at+=p.byteLength;}let input,route;try{input=JSON.parse(new TextDecoder().decode(bytes));route=validateRoute(input);}catch(e){return reply({error:e.message},400);}const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(input.token)),owner=[...new Uint8Array(digest)].map(x=>x.toString(16).padStart(2,'0')).join('');try{return reply({route:await store.save(route,owner,Date.now())},201);}catch(e){return reply({error:e.message},409);}
+  }catch{return reply({error:'Shared routes are temporarily unavailable'},503);}
+};}

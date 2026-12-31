@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bike Computer Test</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #e4e9e9; color: #162833; font: 15px system-ui, sans-serif; }
+    main { width: min(100%, 520px); padding: 16px; }
+    canvas { display: block; width: 100%; height: clamp(270px, 72dvh, 590px); touch-action: none; cursor: grab; }
+    canvas:active { cursor: grabbing; }
+    footer { display: flex; justify-content: center; align-items: center; gap: 12px; }
+    button { font: inherit; font-weight: 700; padding: 8px 18px; border: 1px solid #788b91; border-radius: 6px; background: #f8fbff; color: inherit; cursor: pointer; }
+    kbd { font: inherit; }
+    #status { min-width: 4ch; }
+  </style>
+</head>
+<body>
+  <main>
+    <canvas id="device" aria-label="3D bike computer. Drag to turn it. Left key zooms in, middle key changes page, and right key zooms out."></canvas>
+    <footer>
+      <button id="map" type="button" aria-keyshortcuts="M" aria-label="Map button, change bike computer page">Map <kbd>M</kbd></button>
+      <output id="status" aria-live="polite">Map</output>
+    </footer>
+  </main>
+  <script type="module">
+    import * as THREE from './vendor/three.module.js';
+    import {CyclingComputer} from './cycling-computer.js';
+    import {decodeBLP} from './blp.js';
+    import {fetchAsset} from './assets.js';
+    import {demoRoute} from './cycling-computer-demo-route.js';
+
+    const canvas=document.querySelector('#device');
+    const status=document.querySelector('#status');
+    const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+    const scene=new THREE.Scene();
+    const camera=new THREE.PerspectiveCamera(29,1,.005,1);
+    const pivot=new THREE.Group();
+    scene.add(pivot);
+    const computer=new CyclingComputer(pivot);
+    computer.root.position.set(0,0,0);
+    computer.root.rotation.set(0,0,0);
+    computer.root.visible=true;
+
+    const ambient=new THREE.HemisphereLight(0xefF8ff,0x89949f,2);
+    const mainLight=new THREE.DirectionalLight(0xffffff,3.2);
+    mainLight.position.set(-.3,.45,.6);
+    const edgeLight=new THREE.DirectionalLight(0xcfe8ff,1.9);
+    edgeLight.position.set(.35,-.1,-.15);
+    scene.add(ambient,mainLight,edgeLight);
+
+    const levels=[.48,.72,1.05,1.5,2.1],tileSize=1600/3;
+    const points=demoRoute.map((point,index)=>[index,...point]);
+    const [x,,z]=demoRoute[4];
+    const [nextX,,nextZ]=demoRoute[5];
+    const heading=Math.atan2(x-nextX,z-nextZ);
+    const sample={
+      speed:32.4,power:218,heartRate:147,cadence:88,grade:5.2,gain:487,distance:23.81,elapsed:'46:12',
+      ftp:250,maxHeartRate:180,
+      map:{x,z,heading,scale:levels[1],tiles:[],points},
+    };
+    const imagery=[];
+    const embeddedTiles={}; // Replaced with native atlas tiles in the offline export.
+
+    async function loadTile(column,row){
+      const embedded=embeddedTiles[column+'/'+row];
+      if(embedded){
+        const image=new Image();
+        image.src=embedded;
+        await image.decode();
+        return image;
+      }
+      const response=await fetchAsset('/api/minimap/0/'+column+'/'+row);
+      if(!response.ok)throw Error('WoW map tile unavailable');
+      const decoded=decodeBLP(await response.arrayBuffer());
+      const image=document.createElement('canvas');
+      image.width=decoded.width;
+      image.height=decoded.height;
+      image.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(decoded.data),decoded.width,decoded.height),0,0);
+      return image;
+    }
+    const pendingTiles=[];
+    for(const column of [30,31,32])for(const row of [48,49,50]){
+      pendingTiles.push(loadTile(column,row).then(image=>imagery.push({column,row,image})));
+    }
+    Promise.allSettled(pendingTiles).then(refreshScreen);
+
+    let yaw=-.10,pitch=-.12,drag=null,zoom=1;
+    const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+    function refreshScreen(){
+      const scale=sample.map.scale=levels[zoom],size=tileSize*scale;
+      sample.map.tiles=imagery.map(({column,row,image})=>({
+        x:(column-32)*size+x*scale,y:(row-32)*size+z*scale,size,image,
+      }));
+      computer.draw(sample);
+      render();
+    }
+    function render(){
+      const width=canvas.clientWidth,height=canvas.clientHeight;
+      if(!width||!height)return;
+      renderer.setSize(width,height,false);
+      camera.aspect=width/height;
+      camera.position.z=.26*Math.max(1,.70/camera.aspect);
+      camera.updateProjectionMatrix();
+      pivot.rotation.set(pitch,yaw,0,'YXZ');
+      renderer.render(scene,camera);
+    }
+    function toggle(){
+      computer.toggle();
+      status.value=computer.page==='map'?'Map':'Data';
+      refreshScreen();
+    }
+
+    function changeZoom(direction){
+      if(computer.page!=='map')return;
+      zoom=THREE.MathUtils.clamp(zoom+direction,0,levels.length-1);
+      refreshScreen();
+    }
+
+    canvas.addEventListener('pointerdown',event=>{
+      if(!event.isPrimary||event.button!==0)return;
+      const rect=canvas.getBoundingClientRect();
+      pointer.set(2*(event.clientX-rect.left)/rect.width-1,1-2*(event.clientY-rect.top)/rect.height);
+      raycaster.setFromCamera(pointer,camera);
+      const key=computer.keyAt(raycaster);
+      if(key===1)toggle();
+      if(key===0||key===2)changeZoom(key===0?1:-1);
+      if(key>=0)return;
+      drag={x:event.clientX,y:event.clientY};
+      canvas.setPointerCapture(event.pointerId);
+    });
+    canvas.addEventListener('pointermove',event=>{
+      if(!drag||!event.isPrimary)return;
+      yaw+=(event.clientX-drag.x)*.012;
+      pitch=THREE.MathUtils.clamp(pitch+(event.clientY-drag.y)*.012,-1.15,1.15);
+      drag={x:event.clientX,y:event.clientY};
+      render();
+    });
+    canvas.addEventListener('lostpointercapture',()=>{drag=null;});
+    canvas.addEventListener('dblclick',()=>{yaw=-.10;pitch=-.12;render();});
+    document.querySelector('#map').addEventListener('click',toggle);
+    window.addEventListener('keydown',event=>{
+      if(event.repeat||event.ctrlKey||event.altKey||event.metaKey)return;
+      if(event.code==='KeyM')toggle();
+      if(['Equal','NumpadAdd'].includes(event.code))changeZoom(1);
+      if(['Minus','NumpadSubtract'].includes(event.code))changeZoom(-1);
+    });
+    computer.draw(sample);
+    new ResizeObserver(render).observe(canvas);
+    render();
+  </script>
+</body>
+</html>

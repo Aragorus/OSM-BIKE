@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Zwift Click button test · WOW Bike</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#101b23;color:#edf4f8}body{max-width:1100px;margin:32px auto;padding:0 24px}h1{font-size:2rem;margin-bottom:4px}h2{font-size:1.2rem}p{max-width:85ch}.muted{color:#b3c6d2}button,a,input{font:inherit}input{padding:8px;margin:5px 8px 5px 0;max-width:100%;box-sizing:border-box;border:1px solid #668699;border-radius:5px;background:#0c151c;color:#fff}button{border:1px solid #668699;border-radius:7px;padding:9px 14px;background:#233d4e;color:#fff;cursor:pointer}button:disabled{opacity:.5;cursor:default}button[aria-pressed=true]{background:#176552;border-color:#67d6b3}a{color:#8bdcfd}.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px}.card{background:#182b37;border:1px solid #3f5d70;border-radius:12px;padding:18px}.buttons{display:flex;flex-wrap:wrap;gap:7px}.key{border:1px solid #668699;border-radius:5px;padding:5px 10px;min-width:30px;text-align:center}.key.active{background:#117853;color:#fff;border-color:#8af4b5}code,pre,textarea{font:14px/1.5 ui-monospace,monospace;overflow-wrap:anywhere;white-space:pre-wrap}pre{max-height:250px;overflow:auto;background:#0c151c;padding:14px}textarea{width:100%;box-sizing:border-box;min-height:280px;background:#0c151c;color:#fff}dt{color:#b3c6d2}dd{margin:0 0 10px}.error{color:#ffbdab}li{margin-bottom:8px}[hidden]{display:none!important}
+</style></head>
+<body>
+<a href="./index.html?v=perf-budget1">Return to WOW Bike</a>
+<h1>Zwift Click button test</h1><p class="muted">Real Bluetooth input, shown separately for each controller. No game actions run here.</p>
+<p>Close other game/test tabs and Zwift or Companion before pairing. Keep this page in the foreground. A browser pairing permission alone does not confirm that buttons are arriving.</p>
+<section class="card" aria-labelledby="zwift-sign-in-title">
+<h2 id="zwift-sign-in-title">Zwift account · signed controller unlock</h2>
+<p>Your email and password are forwarded to Zwift over HTTPS. The password is not stored. The session stays only in this local server’s memory until you sign out, it expires, or the server stops. Credentials and signed responses are excluded from diagnostic reports.</p>
+<form id="zwift-login"><label>Zwift email <input id="zwift-email" type="email" autocomplete="username" required></label> <label>Zwift password <input id="zwift-password" type="password" autocomplete="current-password" required></label> <button id="zwift-sign-in" type="submit">Sign in and enable signed unlock</button></form>
+<button id="zwift-sign-out" type="button" hidden>Sign out of local tester</button>
+<p id="zwift-auth-status" role="status">Checking local sign-in availability…</p><p id="zwift-unlock-status" role="status"></p>
+</section>
+<ol>
+<li>Connect the <strong>first Click</strong>. Press and release its main − or + button five times. Check its press counter.</li>
+<li>Mark <strong>Both connected</strong>, connect the second Click, and press/release its main button five times.</li>
+<li>Mark <strong>First again</strong>. Press/release the first controller’s same button five more times. Its counter should reach 10.</li>
+<li>Mark <strong>Alternating</strong>. Alternate the two main buttons five times each, then try every other button individually. Optionally mark <strong>After 75s idle</strong>, wait 75 seconds, and repeat.</li>
+</ol>
+<div class="toolbar"><button id="connect">Connect Click</button><button id="connect-ride">Connect Ride</button><button id="disconnect">Disconnect all</button><button id="stop-recovery">Stop automatic recovery</button></div>
+<p id="status" role="status"></p><p id="recovery-status" role="status"></p>
+<details><summary>Click v2 restart recovery test</summary><p>If the left Click stays connected but stops sending buttons, use <strong>Restart Click v2 (test)</strong> on its card. This sends the controller reboot command and disconnects it. Then reconnect the same Click and press − three times. For the repeated test, choose <strong>Start automatic LEFT Click recovery (test)</strong> on the left controller’s card. It restarts and reconnects that controller every 45 seconds, with a brief input interruption. Keep this page visible and press − every few seconds for two minutes. Stop automatic recovery cancels the loop. This renews temporary button operation; it does not unlock the controller.</p></details>
+<div class="toolbar" id="phases" aria-label="Test phase"></div>
+<p id="phase"></p>
+<div id="devices" class="cards"></div>
+<h2>Community acknowledgement test</h2><p>On the left Click’s card, <strong>Send community ACK (FF 04 00)</strong> writes only the historical empty acknowledgement to SyncRX. It does not reboot or disconnect the controller. Press − three times afterward. This is not the signed authorization response and may have no effect.</p>
+<h2>What to watch</h2><p>If <strong>Packets</strong> stops increasing while pressing the first Click, its Bluetooth notifications have stopped. If packets rise but <strong>Button packets</strong> does not, inspect the packet type/error. If press counters rise here, the Bluetooth/button decoder is working and the game action handling needs investigation. Idle heartbeats count as packets, never as presses.</p>
+<div class="toolbar"><button id="report">Show report</button><button id="save">Save report</button></div>
+<textarea id="report-text" aria-label="Controller diagnostic report" readonly hidden></textarea>
+<h2>Recent events</h2><pre id="events"></pre>
+<p class="muted">The report stays in this page until you save it. It includes device names/IDs, packet data, test phases and browser information.</p>
+<script type="module" src="./controller-test.js?v=0.1.0-alpha.3-outland"></script>
+</body></html>
