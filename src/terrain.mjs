@@ -16,13 +16,13 @@ export function elevation(x, z) {
     + 2.2 * Math.sin(x / 21 + z / 35);
 }
 
-export function prepareTile(tx, tz) {
+export function prepareTile(tx, tz, sample=elevation) {
   const heights = new Float32Array(SAMPLES);
   const x0 = tx * TILE_SIZE, z0 = tz * TILE_SIZE;
   let min = Infinity, max = -Infinity;
   for (let j = 0; j < SIDE; j++) {
     for (let i = 0; i < SIDE; i++) {
-      const h = elevation(x0 + (i - 1) * STEP, z0 + (j - 1) * STEP);
+      const h = sample(x0 + (i - 1) * STEP, z0 + (j - 1) * STEP);
       heights[j * SIDE + i] = h;
       min = Math.min(min, heights[j * SIDE + i]);
       max = Math.max(max, heights[j * SIDE + i]);
