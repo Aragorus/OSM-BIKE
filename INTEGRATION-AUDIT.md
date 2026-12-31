@@ -1,7 +1,7 @@
 # Integration audit
 
 ## Baseline status
-The native-webgpu branch contains the supplied terrain laboratory v0.1. The main branch currently contains the repository README. The full WebGL simulator release has not been frozen in this repository. Identify the exact release and its redistributable source and assets before creating that baseline.
+The native WebGPU terrain laboratory v0.1 is the primary development baseline. The full WebGL simulator release has not been frozen in this repository. Identify the exact release and its redistributable source and assets before creating that baseline.
 
 ## Local reference
 The local Outlands Dolomites simulator has a browser entry point in public/app.js. Its terrain and imagery are handled by modules including terrain-mesh.js, ground-material.js and regional-imagery.js. Physics, riding, routes and UI are separated into modules such as physics.js, riding.js and routes.js. The Node scripts and server directories provide local serving and persistence. The local WOW Bike OSM GPU copy contains an earlier Three.js WebGPU migration and is useful for comparison, not as the new renderer architecture.
