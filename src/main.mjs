@@ -1,12 +1,15 @@
 import {TerrainGPU} from './gpu.mjs';
 import {TileStreamer} from './streaming.mjs';
 import {elevation,TILE_SIZE} from './terrain.mjs';
+import {parseAsciiDem,sampleDem} from './dem.mjs';
 
 const $=id=>document.getElementById(id);
 const canvas=$('world');
 const status=$('status');
-const streamer=new TileStreamer({capacity:128,radius:4,maxInFlight:2,uploadBudget:16*1024});
+let streamer=new TileStreamer({capacity:128,radius:4,maxInFlight:2,uploadBudget:16*1024});
 const camera={x:0,z:0,y:elevation(0,0)+5.0,yaw:.72,pitch:-.09};
+let dem=null;
+const ground=(x,z)=>dem?sampleDem(dem,x,z,elevation):elevation(x,z);
 let gpu, running=true, paused=false, stress=false, speed=12;
 let workers=[],animation=0,last=0,lastHUD=0,cpuMs=0,uploaded=0,recentUpload=0,workerMs=0;
 const times=[], keys=new Set();
@@ -29,6 +32,7 @@ function fail(error){
 function workerPool(){
   for(let i=0;i<2;i++){
     const slot={worker:new Worker(new URL('./terrain-worker.mjs',import.meta.url),{type:'module'}),job:null};
+    if(dem)slot.worker.postMessage({type:'source',dem});
     slot.worker.onmessage=({data})=>{
       const job=slot.job; slot.job=null;
       if(!job) return;
@@ -40,6 +44,30 @@ function workerPool(){
     workers.push(slot);
   }
 }
+function changeSource(next,label){
+  for(const slot of workers)slot.worker.terminate();
+  workers=[];
+  dem=next;
+  gpu.clearTiles();
+  streamer=new TileStreamer({capacity:128,radius:4,maxInFlight:2,uploadBudget:16*1024});
+  camera.x=0;camera.z=0;camera.y=ground(0,0)+5;
+  workerPool();
+  $('source-label').textContent=label;
+}
+$('dem-file').addEventListener('change',async event=>{
+  const file=event.target.files?.[0];if(!file)return;
+  const input=event.target;
+  input.disabled=true;
+  try{
+    if(file.size>64*1024*1024)throw Error('DEM file exceeds 64 MiB');
+    const next=parseAsciiDem(await file.text());
+    if(!running||!gpu)throw Error('GPU is not ready');
+    changeSource(next,'DEM: '+file.name+' · origin '+next.originX+', '+next.originY);
+  }catch(error){$('source-label').textContent='Import failed: '+error.message;}
+  finally{input.value='';input.disabled=false;}
+});
+$('procedural').addEventListener('click',()=>{if(gpu&&running)changeSource(null,'Procedural terrain');});
+
 function dispatch(){
   if(!running) return;
   for(const slot of workers){
@@ -135,7 +163,7 @@ function frame(now){
       if(!paused){
         camera.x+=Math.sin(camera.yaw)*speed*dt;
         camera.z+=Math.cos(camera.yaw)*speed*dt;
-        camera.y=elevation(camera.x,camera.z)+5;
+        camera.y=ground(camera.x,camera.z)+5;
       }
     }
     last=now;
@@ -155,6 +183,7 @@ try{
   gpu.device.addEventListener('uncapturederror',event=>fail(event.error));
   gpu.device.lost.then(info=>fail(`GPU device lost: ${info.message}`));
   workerPool();
+  $('dem-file').disabled=false;$('procedural').disabled=false;
   status.textContent='WebGPU active';
   diagnostics.adapter=gpu.adapter.info?.description||gpu.adapter.info?.device||'WebGPU adapter';
   setSpeed(speed);
