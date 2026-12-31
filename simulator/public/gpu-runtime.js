@@ -4,6 +4,7 @@ import {nativeSkyMaterial,updateNativeSky,nativeWaterMaterial,nativeFog} from '.
 import {gpuWorkStopped} from './gpu-stage-config.js';
 import {packNativeWaterGeometry} from './gpu-water-surface.js';
 import {asyncPipelineGroups,installAsyncStreamingPipelines} from './gpu-streaming-pipelines.js';
+import {stabilizedShadowCenter} from './shadow-stabilization.js';
 // Native WebGPU path for the GPU fork. WebGL remains an explicit comparison mode.
 export const gpuEnabled=typeof window!=='undefined'&&new URLSearchParams(location.search).get('renderer')!=='webgl';
 export const G=gpuEnabled?await import('./vendor/three.webgpu.js'):null;
@@ -98,14 +99,27 @@ export function drawGPUScreen(renderer,scene,camera,sky){
 // Retain the application's shadow settings API, use native directional shadows;
 // advanced legacy cascaded/custom shader shadow modes are not enabled yet.
 export class NativeSunShadows{
-  constructor(scene,renderer,light,getTargets){this.scene=scene;this.renderer=renderer;this.light=light;this.getTargets=getTargets;this.settings={intensity:100,resolution:1024,radius:100,distance:600,blur:2};this.enabled=false;this.frequency=30;this.next=0;this.nextSelection=0;this.mode='native';this.casters=new Set();this.receivers=new Set();scene.add(light.target);light.shadow.normalBias=.035;light.shadow.bias=-.00015;this.configure();}
+  constructor(scene,renderer,light,getTargets){this.scene=scene;this.renderer=renderer;this.light=light;this.getTargets=getTargets;this.settings={intensity:100,resolution:1024,radius:100,distance:600,blur:2};this.enabled=false;this.frequency=30;this.next=0;this.nextSelection=0;this.mode='native';this.casters=new Set();this.receivers=new Set();this.center=new G.Vector3();this.direction=new G.Vector3();this.hasCenter=false;scene.add(light.target);light.shadow.normalBias=.035;light.shadow.bias=-.00015;this.configure();}
   configure(){const {radius,resolution,intensity}=this.settings,shadow=this.light.shadow,r=Math.max(15,Math.min(250,radius))/.9144;Object.assign(shadow.camera,{left:-r,right:r,top:r,bottom:-r,near:1,far:2400});shadow.camera.updateProjectionMatrix();const size=Math.min(2048,Math.max(256,resolution));if(shadow.mapSize.x!==size){shadow.map?.dispose();shadow.map=null;shadow.mapSize.set(size,size);}shadow.intensity=Math.max(0,Math.min(1,intensity/100));shadow.radius=Math.max(0,this.settings.blur??2);shadow.autoUpdate=false;shadow.needsUpdate=true;}
-  setMode(mode){this.mode='native';return true;}setSetting(k,v){this.settings[k]=v;this.configure();}setFrequency(v){this.frequency=Math.max(1,v||30);}setFrameRate(){}setMapMode(){}setRealTime(){}setNearCasterFaces(){}attachHeadlight(){}
+  setMode(mode){this.mode='native';return true;}setSetting(k,v){this.settings[k]=v;this.configure();this.invalidate();}setFrequency(v){this.frequency=Math.max(1,v||30);}setFrameRate(){}setMapMode(){}setRealTime(){}setNearCasterFaces(){}attachHeadlight(){}
   setEnabled(v){this.enabled=!!v;this.renderer.shadowMap.enabled=this.enabled;this.light.castShadow=this.enabled;this.invalidate();}
-  invalidate(){this.next=0;this.nextSelection=0;this.light.shadow.needsUpdate=true;}invalidateScenery(){this.nextSelection=0;}
+  invalidate(){this.next=0;this.nextSelection=0;this.hasCenter=false;this.light.shadow.needsUpdate=true;}invalidateScenery(){this.nextSelection=0;}
   describe(){return 'Native WebGPU directional shadows (migration baseline)';}resetStats(){}stats(){return {mode:this.mode,enabled:this.enabled,filter:'PCF',sunMaps:this.enabled?1:0,casters:this.casters.size,receivers:this.receivers.size};}
-  update(now,position,direction){if(!this.enabled)return;const light=this.light;if(direction?.isVector3){light.target.position.copy(position);light.position.copy(position).addScaledVector(direction,1000);light.target.updateMatrixWorld();}
-    if(now>=this.nextSelection){const t=this.getTargets?.()??{};for(const m of this.casters)m.castShadow=false;this.casters.clear();this.receivers.clear();for(const m of t.receivers??[]){if(m?.isMesh&&!m.userData.shadowOnly){m.receiveShadow=true;this.receivers.add(m);}}for(const m of t.casters??[]){if(m?.isMesh&&m.visible&&!m.userData.shadowOnly){m.castShadow=true;this.casters.add(m);}}for(const root of t.dynamicRoots??[])root?.traverseVisible?.(m=>{if(m.isMesh&&!m.userData.shadowOnly){m.castShadow=true;this.casters.add(m);}});this.nextSelection=now+1000;}
+  update(now,position,direction){if(!this.enabled)return;const light=this.light;if(!direction?.isVector3)return;
+    const half=light.shadow.camera.right;
+    // Keep the map fixed while the rider remains within its central region.
+    // Recenter only on a stable light-space texel boundary.
+    const recenter=!this.hasCenter||this.center.distanceToSquared(position)>(half*.2)**2;
+    const rotate=!this.hasCenter||this.direction.distanceToSquared(direction)>(.25/light.shadow.mapSize.x)**2;
+    if(recenter||rotate){
+      if(rotate)this.direction.copy(direction).normalize();
+      const anchor=recenter?position:this.center;
+      const snapped=stabilizedShadowCenter(anchor,this.direction,half,light.shadow.mapSize.x);
+      this.center.set(snapped.x,snapped.y,snapped.z);this.hasCenter=true;
+      light.target.position.copy(this.center);light.position.copy(this.center).addScaledVector(this.direction,1000);light.target.updateMatrixWorld();
+      light.shadow.needsUpdate=true;this.next=now;
+    }
+    if(now>=this.nextSelection){const t=this.getTargets?.()??{};for(const m of this.casters)m.castShadow=false;this.casters.clear();this.receivers.clear();for(const m of t.receivers??[]){if(m?.isMesh&&!m.userData.shadowOnly){m.receiveShadow=!m.userData.treeSprite;this.receivers.add(m);}}for(const m of t.casters??[]){if(m?.isMesh&&m.visible&&!m.userData.shadowOnly){m.castShadow=true;this.casters.add(m);}}for(const root of t.dynamicRoots??[])root?.traverseVisible?.(m=>{if(m.isMesh&&!m.userData.shadowOnly){m.castShadow=true;this.casters.add(m);}});this.nextSelection=now+1000;}
     if(now>=this.next){light.shadow.needsUpdate=true;this.next=now+1000/this.frequency;}}
   dispose(){this.setEnabled(false);this.scene.remove(this.light.target);}
 }
