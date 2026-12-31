@@ -22,10 +22,14 @@
       <input id="speed" type="range" min="0" max="300" step="1" value="12">
       <div class="buttons"><button id="pause">Pause</button><button id="stress">Stress test</button></div>
       <label class="toggle"><input type="checkbox" id="delay"> Simulate slow tile preparation</label>
+      <label for="dem-file">Import projected ASCII DEM</label>
+      <input id="dem-file" type="file" accept=".asc,.txt" disabled>
+      <button id="procedural" disabled>Use procedural terrain</button>
+      <small id="source-label" role="status">Procedural terrain</small>
     </div>
     <p class="hint">A / D or ← / → to steer. Space to pause. Drag to look around.</p>
   </aside>
-  <div class="foot"><span>Procedural height tiles · no OSM data yet</span><span id="position">—</span></div>
+  <div class="foot"><span>Local height tiles · no OSM data yet</span><span id="position">—</span></div>
   <div class="fatal" id="fatal" hidden>
     <h2>WebGPU unavailable</h2><p id="error"></p>
     <p>Use a WebGPU-capable browser on localhost or HTTPS. No WebGL fallback is included in this laboratory.</p>
