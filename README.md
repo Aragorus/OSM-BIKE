@@ -31,7 +31,7 @@ Open **http://localhost:8080**. Do not double-click index.html; the module worke
 - Stress test: 240 m/s, deliberately much faster than a cyclist.
 - Simulate slow tile preparation: add a 120 ms delay to each worker tile job.
 
-Height data is deliberately procedural, not OSM or a real DEM. There are no roads, buildings, vegetation, cycling physics, network requests, or finished visuals.
+Height data defaults to procedural terrain. A local projected ASCII DEM can also be imported. There are no roads, buildings, vegetation, cycling physics, network requests, or finished visuals.
 
 ## Architecture
 
@@ -111,3 +111,11 @@ Do not replace the current engine with this experiment. Once the source ZIP or r
 6. Move to OSM roads, buildings, compute-driven vegetation, and the shared WGSL material system only after terrain streaming is stable.
 
 The laboratory is deliberately isolated. No live OSM or DEM credentials, API tokens, existing project assets or network dependencies are included.
+
+## Local elevation grids
+
+Use **Import projected ASCII DEM** to load an ESRI ASCII raster with square cells in a projected coordinate system measured in metres. The file stays in the browser. The grid centre becomes local (0, 0), east is +x and north is +z. The HUD shows the projected centre coordinates. ASCII grids do not identify their CRS, so verify the projection and vertical units before importing. Geographic degrees are unsupported.
+
+The parser accepts corner or centre origins and an optional NODATA_value. It supports up to 4 million cells and files up to 64 MiB. Bilinear interpolation uses available samples. Missing areas fall back to procedural terrain, and the outer sample boundary blends to procedural terrain over 192 m. This is a local preview with synthetic fallback, not a worldwide DEM service. Use **Use procedural terrain** to reset.
+
+For a quick import check, select `examples/demo-projected.asc`. This example contains synthetic elevations. Real DEM validation and GPU rendering still require a target browser and adapter.
