@@ -76,6 +76,9 @@ export class TerrainGPU {
     if(error) throw new Error(error.message);
     this.allocatedBytes=this.capacity*(META_BYTES+TILE_BYTES+4)+VIEW_BYTES+20+indices.byteLength+(this.timestamps?272:0);
   }
+  clearTiles() {
+    this.device.queue.writeBuffer(this.metadata,0,new Uint8Array(this.capacity*META_BYTES));
+  }
   upload(slot,tile) {
     this.device.queue.writeBuffer(this.heights,slot*TILE_BYTES,tile.heights);
     this.metaInts[0]=tile.tx; this.metaInts[1]=tile.tz;
