@@ -1,0 +1,16 @@
+import {RIDE_GPS_START} from './ride-gps.js?v=0.1.0-alpha.3-outland';
+// All samples stay in memory on this device. Missing sensor readings are gaps,
+// not zero values. Averages are weighted by active riding time, not packet rate.
+export class RideTelemetry{
+  start(now,initial,startedAt=Date.now()){this.running=true;this.started=now;this.startedAt=startedAt;this.gpsStart={...RIDE_GPS_START};this.seconds=0;this.powerWork=0;this.powerSeconds=0;this.heartWork=0;this.heartSeconds=0;this.powerDistribution=new Map();this.heartRateDistribution=new Map();this.powerSources=new Set();this.points=[];this.previous=null;this.lastPoint=-Infinity;this.breakNext=false;this.update(now,{...initial,active:false});}
+  update(now,state){
+    if(!this.running)return;const previous=this.previous;now=Math.max(now,this.started,previous?.now??now);const dt=previous?(now-previous.now)/1000:0;
+    if(previous?.active&&dt>0&&dt<=2){this.seconds+=dt;if(Number.isFinite(previous.power)){this.powerWork+=previous.power*dt;this.powerSeconds+=dt;this.powerDistribution.set(previous.power,(this.powerDistribution.get(previous.power)||0)+dt);this.powerSources.add(previous.powerSource||'unknown');}if(Number.isFinite(previous.heartRate)){this.heartWork+=previous.heartRate*dt;this.heartSeconds+=dt;this.heartRateDistribution.set(previous.heartRate,(this.heartRateDistribution.get(previous.heartRate)||0)+dt);}}
+    if(dt>2)this.breakNext=true;
+    if(previous?.active&&!state.active){this.point(now,{...previous,...state});this.breakNext=true;}
+    this.previous={...state,now};if(state.active&&now-this.lastPoint>=1000||!this.points.length)this.point(now,state);
+  }
+  point(now,state){const point={time:this.seconds,elapsed:(now-this.started)/1000,power:state.power??null,cadence:state.cadence??null,speed:state.speed??null,powerSource:state.powerSource??null,distance:state.distance,elevation:state.elevation,heartRate:state.heartRate??null,x:state.position?.x??null,z:state.position?.z??null,mapId:state.position?.mapId??null,break:this.breakNext};const last=this.points.at(-1);if(last?.elapsed===point.elapsed){point.break=point.break||last.break;this.points[this.points.length-1]=point;}else this.points.push(point);this.breakNext=false;this.lastPoint=now;if(this.points.length>43201)this.points.splice(1,1);}
+  markBreak(){this.breakNext=true;}
+  finish(now,state){if(!this.running)return null;now=Math.max(now,this.started,this.previous?.now??now);this.update(now,{...state,active:false});if(this.lastPoint!==now)this.point(now,state);this.running=false;const distribution=map=>[...map].map(([value,seconds])=>({value,seconds}));return{gpsStart:{...this.gpsStart},startedAt:this.startedAt,seconds:this.seconds,elapsed:Math.max(0,(now-this.started)/1000),distance:state.distance,gain:state.gain,averageSpeed:this.seconds>0?state.distance/this.seconds*3.6:0,averagePower:this.powerSeconds>0?this.powerWork/this.powerSeconds:null,averageHeartRate:this.heartSeconds>0?this.heartWork/this.heartSeconds:null,powerDistribution:distribution(this.powerDistribution),heartRateDistribution:distribution(this.heartRateDistribution),powerSources:[...this.powerSources],points:this.points.map(p=>({...p}))};}
+}

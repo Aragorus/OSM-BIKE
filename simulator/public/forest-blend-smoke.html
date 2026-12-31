@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>Terrain imagery blend verification</title><style>body{background:#242824;color:white;font:16px sans-serif}canvas{width:256px;height:256px;image-rendering:pixelated}</style><pre id="result">Running WebGL test...</pre><script type="module">
+import * as T from './vendor/three.module.js?v=0.1.0-alpha.3-outland';
+import {terrainMaterial} from './dolomites-textures.js?v=ground-height2';
+import {setSatelliteBlend} from './vista-uniforms.js?v=imageryblend1';
+const result=document.querySelector('#result');
+try{
+ const renderer=new T.WebGLRenderer({antialias:false,preserveDrawingBuffer:true});renderer.setSize(64,64);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.NoToneMapping;document.body.append(renderer.domElement);
+ const errors=[];renderer.debug.onShaderError=(gl,program,vs,fs)=>errors.push(gl.getProgramInfoLog(program),gl.getShaderInfoLog(vs),gl.getShaderInfoLog(fs));
+ function pixels(n,rgb){const a=new Uint8Array(n*n*4);for(let i=0;i<a.length;i+=4)a.set(rgb,i);return a;}
+ function tex(n,rgb){const x=new T.DataTexture(pixels(n,rgb),n,n);x.needsUpdate=true;return x;}
+ const data=new Uint8Array(40*4);for(let i=0;i<data.length;i+=4)data.set([120,85,40,255],i);
+ const terrain=new T.DataArrayTexture(data,1,1,40);terrain.needsUpdate=true;terrain.colorSpace=T.SRGBColorSpace;
+ const textures={terrain,local:true};const cover=tex(66,[70,150,210,1]),roads=tex(4,[0,0,0,0]),mapped=tex(2,[1,0,0,0]);
+ const surface=terrainMaterial(new T.MeshBasicMaterial(),textures,roads,cover,0,0,null,mapped,null,null,{latitude:55.7,longitude:12.5});
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(-4,4,4,-4,.1,30);camera.position.set(0,8,0);camera.up.set(0,0,-1);camera.lookAt(0,0,0);
+ const geometry=new T.PlaneGeometry(10,10).rotateX(-Math.PI/2);geometry.setAttribute('terrainUV',geometry.attributes.uv.clone());scene.add(new T.Mesh(geometry,surface.material));
+ const samples=[];
+ const sample=(low,high)=>{setSatelliteBlend(textures,low,high);renderer.render(scene,camera);const rgb=new Uint8Array(4),gl=renderer.getContext();gl.readPixels(32,32,1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgb);return Array.from(rgb.slice(0,3));};
+ samples.push(['low 0',sample(0,0)],['low 50',sample(50,0)],['low 100',sample(100,0)]);
+ surface.setRegionalPhoto({detailRGB:pixels(130,[210,75,120,1]),rgb:pixels(66,[210,75,120,1])});
+ samples.push(['high 0',sample(0,0)],['high 50',sample(0,50)],['high 100',sample(0,100)]);
+ const close=(a,b)=>a.every((x,i)=>Math.abs(x-b[i])<=2);
+ const good=errors.length===0&&close(samples[2][1],[70,150,210])&&close(samples[5][1],[210,75,120])&&!close(samples[0][1],samples[1][1])&&!close(samples[1][1],samples[2][1])&&!close(samples[3][1],samples[4][1])&&!close(samples[4][1],samples[5][1]);
+ result.textContent=(good?'PASS':'FAIL')+'\n'+JSON.stringify(samples,null,2)+'\n'+errors.join('\n');
+}catch(e){result.textContent='FAIL\n'+e.stack;}
+</script>

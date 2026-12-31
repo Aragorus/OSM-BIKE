@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {random01,placement,fillVegetation,CLEARANCE} from '../public/webgpu-vegetation-core.js';
+import {TILE,tileOrigin,tileSeed,roadX,terrainHeight} from '../public/webgpu-stream-core.js';
+test('placement is repeatable and avoids roads at all tested tile positions',()=>{for(const col of [-2,-1,0,1,2])for(const row of [-3,0,1,7]){const [x0,z0]=tileOrigin(col,row),seed=tileSeed(col,row);for(const type of ['grass','trunk'])for(let i=0;i<200;i++){const p=placement(type,seed,i,x0,z0);assert.deepEqual(p,placement(type,seed,i,x0,z0));const [x,y,z]=p.root;assert.ok(x>=0&&x<=TILE&&z>=0&&z<=TILE);assert.ok(Math.abs(x+x0-roadX(z+z0))>=CLEARANCE[type]-.00001);assert.ok(p.scale.slice(0,3).every(v=>v>0));assert.ok(p.scale[3]>=0&&p.scale[3]<=1);if(type==='grass')assert.ok(Math.abs(y-(terrainHeight(x+x0,z+z0)-.02))<1e-8);}}});
+test('GPU-compatible integer random outputs are finite, bounded and stable',()=>{for(let i=0;i<1000;i++){const r=random01(4294967295,i,3);assert.ok(r>=0&&r<1);assert.equal(r,random01(4294967295,i,3));}});
+test('CPU packed root and scale buffers contain the placement reference',()=>{const [x,z]=tileOrigin(0,2),seed=tileSeed(0,2);for(const type of ['grass','trunk','leaf']){const a=new Float32Array(400),b=new Float32Array(400);fillVegetation(type,seed,x,z,a,b);const p=placement(type,seed,77,x,z);assert.deepEqual(Array.from(a.slice(77*4,78*4)),p.root.map(Math.fround));assert.deepEqual(Array.from(b.slice(77*4,78*4)),p.scale.map(Math.fround));}});

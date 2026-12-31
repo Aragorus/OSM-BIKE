@@ -1,0 +1,47 @@
+{
+  "name": "wow-bike-outland",
+  "version": "0.1.0-alpha.28-outland",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "check:vegetation": "node scripts/check-vegetation.mjs",
+    "prepare:mallorca": "node scripts/mallorca-sources.mjs && node scripts/prepare-dolomites.mjs --mallorca && node scripts/prepare-roadbeds.mjs --mallorca && node scripts/prepare-dolomites-horizon.mjs --mallorca && node scripts/prepare-mallorca-scenery.mjs && node scripts/prepare-mallorca-imagery.mjs",
+    "prepare:dolomites": "node scripts/prepare-dolomites.mjs && node scripts/prepare-roadbeds.mjs",
+    "prepare:outland": "node scripts/prepare-outland.mjs",
+    "prepare:northrend": "node scripts/prepare-northrend.mjs",
+    "prepare:outland-npcs": "node scripts/prepare-outland-npcs.mjs",
+    "preview:outland": "node scripts/prepare-outland.mjs --tile=24,22 --preview --terrain-only",
+    "catalog:outland": "node scripts/prepare-outland.mjs --catalog-only",
+    "resolve:outland-assets": "node scripts/resolve-outland-assets.mjs",
+    "export:php": "node scripts/export-php.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "start": "node scripts/serve.mjs",
+    "prepare:northrend-npcs": "node scripts/prepare-northrend-npcs.mjs",
+    "check:native-npc": "node scripts/check-native-npc.mjs",
+    "prepare:environment": "node scripts/prepare-environment.mjs",
+    "check:draenor": "node scripts/check-draenor.mjs",
+    "prepare:vigo": "node scripts/prepare-vigo.mjs",
+    "prepare:horizon": "node scripts/prepare-dolomites-horizon.mjs",
+    "prepare:tours": "node scripts/prepare-tours.mjs",
+    "prepare:scenery": "node scripts/prepare-scenery.mjs",
+    "prepare:snow": "node scripts/prepare-snow-relief.mjs",
+    "build:geo": "node scripts/build-geo.mjs",
+    "build:proctree": "node scripts/build-proctree-worker.mjs"
+  },
+  "dependencies": {
+    "@jsquash/webp": "1.5.0",
+    "fast-xml-parser": "5.12.1",
+    "jpeg-js": "^0.4.4",
+    "proj4": "^2.23.0"
+  },
+  "devDependencies": {
+    "@mapbox/vector-tile": "^2.0.5",
+    "@xmldom/xmldom": "^0.9.12",
+    "esbuild": "^0.28.2",
+    "leaflet": "^1.9.4",
+    "pbf": "^4.0.2"
+  }
+}

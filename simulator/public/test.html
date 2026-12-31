@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>In-game shadow test</title>
+</head>
+<body>
+  <p><a href="./index.html?shadow-test=1">Open the in-game shadow test</a></p>
+  <script>
+    const game = new URL('./index.html?v=perf-budget1', location.href);
+    game.search = location.search;
+    game.searchParams.set('shadow-test', '1');
+    game.hash = location.hash;
+    location.replace(game);
+  </script>
+</body>
+</html>

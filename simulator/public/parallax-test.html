@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WOW Bike · Parallax shader test</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111719;color:#e5ebe8;font:14px/1.5 system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:100vh}main{position:relative;min-height:100vh}canvas{display:block;width:100%;height:100vh}.heading{position:absolute;top:24px;left:24px;pointer-events:none;background:#151c20d9;padding:16px 20px;border:1px solid #495454;border-radius:10px}h1{font-size:21px;margin:0 0 3px}p{margin:0;color:#aab8b6}aside{padding:24px;background:#1a2224;border-left:1px solid #384446;display:flex;flex-direction:column;gap:14px}h2{font-size:17px;margin:0}label{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;gap:12px}select,button,input{font:inherit}select,button{background:#263336;color:#eef3f1;border:1px solid #4d6062;border-radius:6px;padding:9px 10px;width:100%}button{cursor:pointer;text-align:left}button.primary{background:#c9dcac;color:#17221a;border-color:#c9dcac;font-weight:700}button:disabled,select:disabled,input:disabled{opacity:.42;cursor:default}input[type=range]{width:100%;accent-color:#c9dcac;margin:0}output{color:#c9dcac;font-variant-numeric:tabular-nums}.metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px}.metrics div{background:#11191b;padding:10px;border-radius:6px;color:#aab8b6;font-size:12px}.metrics strong{color:#eff5e9;font-size:19px;display:block;font-variant-numeric:tabular-nums}#status{border:1px solid #58735c;border-radius:6px;padding:10px;background:#222e27;font-weight:600}#status.error{background:#42261f;border-color:#bb756b}pre{margin:0;padding:10px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;max-height:215px;background:#101718;color:#c7d7c8;border-radius:6px;font:11px/1.5 monospace}small{color:#adbbb7}.row{display:flex;gap:8px}.row button{flex:1}.legend{position:absolute;bottom:20px;left:24px;background:#131a1cce;padding:8px 12px;border-radius:5px;color:#d5dfd9}@media(max-width:800px){body{grid-template-columns:1fr}main{min-height:55vh}canvas{height:55vh}aside{border-left:0}.heading{top:12px;left:12px}.legend{bottom:12px;left:12px}}
+</style>
+</head>
+<body>
+<main id="stage"><div class="heading"><h1>Parallax shader test</h1><p>Actual WOW Bike ground materials · one mesh</p></div><div class="legend" id="legend">Preparing baseline…</div></main>
+<aside>
+<h2>Test controls</h2>
+<div id="status" role="status">Loading baseline assets…</div>
+<label for="pipeline">Shader pipeline</label>
+<select id="pipeline" disabled><option value="isolated">Isolated road shader</option><option value="terrain">Live terrain (normal maps only)</option></select>
+<small>Full terrain mode is a stress test. It may hang Chrome even without parallax; use the isolated mode for normal comparisons.</small><label for="material">Surface</label>
+<select id="material" disabled><option value="23">Cobblestone</option><option value="24">Regular cobblestone</option><option value="25">Stone setts</option><option value="17">Fine gravel</option><option value="18">Chunky gravel</option><option value="19">Gravel</option><option value="20">Stony gravel</option></select>
+<label for="strength">Parallax strength <output id="strength-value">100%</output></label><input id="strength" type="range" min="0" max="200" value="100" step="5" disabled>
+<label for="distance">Camera distance <output id="distance-value">4 m</output></label><input id="distance" type="range" min="1" max="35" value="4" step=".5">
+<label for="angle">View angle <output id="angle-value">25°</output></label><input id="angle" type="range" min="8" max="85" value="25">
+<button id="upload" disabled>1 · Upload height maps</button>
+<button id="enable" class="primary" disabled>2 · Enable parallax shader</button>
+<div class="row"><button id="reset" disabled>Release heights</button><button id="motion" disabled>Orbit camera</button></div>
+<div class="metrics"><div><strong id="fps">—</strong>FPS</div><div><strong id="calls">—</strong>Draw calls</div><div><strong id="textures">—</strong>GPU textures*</div><div><strong id="losses">0</strong>Context losses</div></div>
+<small>*Texture objects, not a measure of VRAM. A context loss stops the experiment and rolls back to baseline.</small>
+<label>Diagnostic log <button id="copy" style="width:auto;padding:3px 8px">Copy</button></label>
+<pre id="log" aria-live="polite"></pre>
+</aside>
+<script type="module" src="./parallax-test.js?v=normal-only1"></script>
+</body></html>
+

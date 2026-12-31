@@ -1,0 +1,23 @@
+name: Simulator regression checks
+on:
+  push:
+    paths:
+      - 'simulator/**'
+      - '.github/workflows/simulator-regressions.yml'
+  pull_request:
+    paths:
+      - 'simulator/**'
+      - '.github/workflows/simulator-regressions.yml'
+jobs:
+  regressions:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: simulator
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/renderer-compute-policy.test.mjs tests/gpu-stage-config.test.mjs tests/gpu-material-stages.test.mjs tests/live-roads.test.mjs tests/bridge-continuity.test.mjs tests/tunnel-continuity.test.mjs
+      - run: node --test --test-name-pattern="rendered triangles" tests/roadbeds.test.mjs

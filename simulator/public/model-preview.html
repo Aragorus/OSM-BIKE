@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WOW Bike — Zone model preview</title>
+<style>body{margin:0;background:#9bb3a3;color:#f5f3df;font:14px system-ui}canvas{display:block}aside{position:absolute;top:14px;left:18px;right:18px;max-width:650px;background:#14251fe8;padding:14px;box-sizing:border-box}h1{font:20px Georgia;margin:0 0 10px}label{display:block;margin:8px 0}select{padding:6px;max-width:100%;min-width:220px}p{margin:8px 0;line-height:1.4}.note{color:#c3cfbf;font-size:12px}a{color:#f2d79a}#rider-stage{position:fixed;inset:0}aside{z-index:1}#rider-panel{max-width:280px}#rider-panel input{width:100%;margin:3px 0 0}#rider-panel fieldset{margin:8px 0;padding:0 8px 8px;border:1px solid #738577}#rider-panel output{float:right}#rider-panel{max-height:calc(100dvh - 28px);overflow:auto}#rider-panel summary{cursor:pointer;margin:8px 0}@media(min-width:760px){#rider-stage{left:302px}}</style>
+<aside id="zone-panel"><h1>Zone model preview</h1><label>Zone <select id="zone"></select></label><p id="coverage"></p><label>Creature or NPC <select id="species"></select></label><p id="status">Loading catalogs…</p><label>Native ground effect <select id="plants"><option value="0">Off</option></select></label><p id="ground-status"></p><p class="note">Database coverage before indoor/floor filtering. Changed Forever locations remain approximate; no populations are invented for missing zones. This stage previews appearance only.</p><p><a href="?rider">Preview proposed rider</a></p><a href="./index.html?v=perf-budget1">Return to game</a></aside>
+<div id="rider-stage" hidden></div>
+<aside id="rider-panel" hidden>
+  <h1>Rider model preview</h1>
+  <label>View <select id="rider-view"><option value="rider">Full rider</option><option value="helmet">Helmet</option><option value="jersey">Jersey back</option><option value="grip">Hood grip</option></select></label>
+  <label>Model <select id="rider-compare"><option value="proposed">Proposed rider</option><option value="current">Current rider</option></select></label>
+  <label>Steering angle <input id="rider-steer" type="range" min="-22" max="22" value="0"></label>
+  <details id="helmet-controls" open>
+    <summary>Helmet fit</summary>
+    <fieldset id="helmet-fit" aria-label="Helmet fit" disabled>
+    <label for="helmet-size">Size <output for="helmet-size">100%</output></label>
+    <input id="helmet-size" type="range" min="75" max="125" value="100" data-unit="%">
+    <label for="helmet-height">Height <output for="helmet-height">0 mm</output></label>
+    <input id="helmet-height" type="range" min="-40" max="40" value="0" data-unit="mm">
+    <label for="helmet-forward">Forward / back <output for="helmet-forward">0 mm</output></label>
+    <input id="helmet-forward" type="range" min="-40" max="40" value="0" data-unit="mm">
+    <label for="head-tilt">Head tilt down <output for="head-tilt">0°</output></label>
+    <input id="head-tilt" type="range" min="0" max="45" value="0" data-unit="°">
+    <label for="helmet-tilt">Helmet tilt <output for="helmet-tilt">0°</output></label>
+    <input id="helmet-tilt" type="range" min="-25" max="25" value="0" data-unit="°">
+    <button id="helmet-reset" type="button">Reset helmet fit</button>
+  </fieldset>
+  </details>
+  <details id="hand-controls">
+    <summary>Hand fit</summary>
+    <fieldset id="hand-fit" aria-label="Hand fit" disabled>
+    <label for="hand-width">In / out <output for="hand-width">0 mm</output></label>
+    <input id="hand-width" type="range" min="-35" max="35" value="0" data-unit="mm">
+    <label for="hand-height">Down / up <output for="hand-height">0 mm</output></label>
+    <input id="hand-height" type="range" min="-35" max="35" value="0" data-unit="mm">
+    <label for="hand-forward">Back / forward <output for="hand-forward">0 mm</output></label>
+    <input id="hand-forward" type="range" min="-45" max="45" value="0" data-unit="mm">
+    <label for="hand-roll">Roll <output for="hand-roll">0°</output></label>
+    <input id="hand-roll" type="range" min="-45" max="45" value="0" data-unit="°">
+    <label for="hand-pitch">Pitch <output for="hand-pitch">0°</output></label>
+    <input id="hand-pitch" type="range" min="-35" max="35" value="0" data-unit="°">
+    <label for="hand-yaw">Yaw <output for="hand-yaw">0°</output></label>
+    <input id="hand-yaw" type="range" min="-30" max="30" value="0" data-unit="°">
+    <button id="hand-reset" type="button">Reset hand fit</button>
+    </fieldset>
+  </details>
+  <button id="save-rider-fit" type="button" disabled>Save fit</button>
+  <p id="save-rider-status" role="status" hidden></p>
+  <p id="rider-status" role="status">Loading rider and bicycle…</p>
+  <p><a href="./model-preview.html?v=perf-budget1">Zone model preview</a></p>
+  <a href="./index.html?v=perf-budget1">Return to game</a>
+</aside>
+<script type="module">
+  if (new URLSearchParams(location.search).has('rider')) {
+    document.title = 'WOW Bike — Rider model preview';
+    document.querySelector('#zone-panel').hidden = true;
+    document.querySelector('#rider-panel').hidden = false;
+    document.querySelector('#rider-stage').hidden = false;
+    try {
+      const {showRiderPreview} = await import('./rider-preview.js?v=ride-balance1');
+      await showRiderPreview();
+    } catch (error) {
+      document.querySelector('#rider-status').textContent = error.message;
+      console.error(error);
+    }
+  } else {
+    await import('./creature-preview.js?v=regional-landscape1');
+  }
+</script></html>

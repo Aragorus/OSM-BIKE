@@ -1,0 +1,58 @@
+#planner-panel,#routes-panel {z-index:40}
+#planner-panel .earth-card {width:min(1150px,100%);display:flex;flex-direction:column;gap:14px;min-width:0;margin:auto}
+#earth-search,#gpx-review,.earth-card footer,.ride-option {display:flex;align-items:center;gap:10px}
+#earth-search input,#gpx-review select {min-width:0;flex:1}
+#earth-search button,.earth-card footer button,.ride-option button,#gpx-review button {width:auto;min-width:74px;padding:7px 15px;margin:0}
+#earth-map {height:clamp(270px,calc(100dvh - 295px),750px);width:100%;isolation:isolate;border:1px solid #827350;cursor:crosshair;background:#b8cacf;text-shadow:none}
+#earth-map.leaflet-dragging {cursor:grabbing}
+#earth-map .leaflet-control-attribution {font:11px/1.5 system-ui;color:#222}
+#earth-map .leaflet-control-attribution a {color:#185668}
+.earth-card footer,.ride-option {justify-content:space-between;text-align:left}
+.earth-card footer p {margin:3px 0 0}
+#earth-place {font:600 16px system-ui;color:#ffe9b9;overflow-wrap:anywhere}
+.earth-card footer button {min-width:116px}
+#earth-routes {margin:4px 0 15px;text-align:left}
+#earth-routes .ride-option {padding:15px 0;border-bottom:1px solid #735b3377}
+.route-choices {display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#earth-routes h3 {margin:0 0 5px;color:#ffe6a9;font-size:19px}
+#earth-routes span,#earth-routes small {color:#c6bd9d;font:13px/1.4 system-ui}
+#earth-routes small {display:block;margin-top:12px;font-size:12px}
+#earth-routes [hidden],#planner-panel [hidden] {display:none!important}
+#gpx-review {margin:12px 0;flex-wrap:wrap}
+#gpx-result {color:#f4cd76}
+#routes-panel .route-card {width:min(600px,100%)}
+.earth-pin {width:23px;height:23px;display:block;background:#ab2718;box-shadow:0 2px 6px #0007;border:3px solid #fff;border-radius:100% 100% 0 100%;transform:rotate(45deg)}
+@media(max-width:650px){
+ #planner-panel,#routes-panel {padding:35px 5px 12px}
+ #planner-panel .earth-card,#routes-panel .route-card {padding:25px 10px 12px}
+ #earth-search {flex-wrap:wrap}
+ #earth-search input {flex-basis:65%}
+ #earth-search button,#gpx-review button,.ride-option button {padding:6px 9px}
+ #gpx-review select {flex-basis:100%}
+ #earth-map {height:clamp(230px,calc(100dvh - 340px),620px)}
+}
+
+#earth-router,#earth-plan-tools {display:flex;align-items:center;gap:8px;flex-wrap:wrap;text-align:left}
+#earth-router button {width:auto;margin:0;padding:7px 12px}
+#earth-router select {width:auto;max-width:100%;margin:0;padding:6px;color:#ffe9b9;background:#263b32;border:1px solid #827350}
+#earth-router label {font:13px system-ui;color:#e3d6b7}
+#earth-plan[aria-pressed=true] {border-color:#e4c57c;background:#425a45}
+#earth-router:not([hidden])+#earth-map {height:clamp(230px,calc(100dvh - 350px),715px)}
+.earth-waypoint {display:grid;place-items:center;box-sizing:border-box;border:2px solid #fff;border-radius:50%;background:#206fb4;color:#fff;font:bold 13px/1 system-ui;box-shadow:0 1px 5px #0008}
+@media(max-width:650px){#earth-router:not([hidden])+#earth-map {height:clamp(180px,calc(100dvh - 420px),580px)}}
+
+/* Personal route library and built-in tour removal. */
+#saved-route-list .ride-option{gap:10px}
+#saved-route-list .ride-option>div:first-child{min-width:0;flex:1;overflow-wrap:anywhere}
+#saved-route-list .route-choices{flex:0 1 auto}
+#saved-route-list .ride-option h3{font-size:16px}
+#saved-routes-status:empty{display:none}
+#restore-preset-routes{margin:8px 0}
+#earth-routes .saved-route-heading{margin-top:20px}
+#gpx-save-name{flex:1;min-width:120px}
+@media(max-width:500px){
+ #earth-routes .ride-option{flex-wrap:wrap}
+ #earth-routes .ride-option>div:first-child{flex-basis:100%}
+ #earth-routes .route-choices{justify-content:flex-start}
+ #earth-routes .ride-option button,#gpx-review button{min-height:44px}
+}

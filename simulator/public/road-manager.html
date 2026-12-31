@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Road Network Manager · WOW Bike</title>
+  <link rel="stylesheet" href="./road-manager.css?v=0.1.0-alpha.3-outland">
+</head>
+<body>
+  <header>
+    <div><a href="./">WOW Bike</a><h1>Road Network Manager</h1></div>
+    <div class="top-actions">
+      <label>Continent <select id="continent"></select></label>
+      <button id="refresh" type="button">Reload network</button>
+      <button id="backup" type="button" disabled>Export shared roads</button>
+      <button id="admin" type="button">Enable admin</button>
+    </div>
+  </header>
+  <main>
+    <section class="map-panel" aria-label="Road map">
+      <div class="map-wrap">
+        <canvas id="map" tabindex="0" aria-label="Road network map. Click to select a road. Drag to pan, scroll to zoom."></canvas>
+        <div class="map-tools"><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="zoom-out" type="button" aria-label="Zoom out">−</button><button id="fit" type="button">Fit</button></div>
+      </div>
+      <div class="legend"><span class="shared">Server road</span><span class="preview">Preview</span><span class="issues">Geometry warning</span>
+        <label><input id="show-towns" type="checkbox" checked> Towns</label><label><input id="show-signs" type="checkbox" checked> Road signs</label>
+      </div>
+    </section>
+    <aside class="inspector">
+      <h2 id="selection">Inspect a road</h2>
+      <p id="details">Select a road on the map to inspect its geometry.</p>
+      <p id="diagnostics"></p>
+      <label><input id="start-anywhere" type="checkbox"> Start anywhere (no existing road required)</label>
+      <div class="actions">
+        <button id="draw-road" type="button" disabled>Draw curved road</button>
+        <button id="draw-sequential" type="button" disabled>Draw point by point</button>
+        <button id="build-road" type="button" hidden disabled>Build road</button>
+        <button id="split" type="button" disabled>Split road</button>
+        <button id="merge" type="button" disabled>Merge roads</button>
+        <button id="trim" type="button" disabled>Trim to two points</button>
+        <button id="repair" type="button" disabled>Repair a span</button>
+        <button id="connect" type="button" disabled>Connect two roads</button>
+      </div>
+      <label>Maximum offset <select id="tolerance"><option value=".5">0.5 m</option><option value="1" selected>1 m</option><option value="2">2 m</option><option value="4">4 m</option></select></label>
+      <div class="actions">
+        <button id="smooth" type="button" disabled>Smooth</button>
+        <button id="simplify" type="button" disabled>Simplify</button>
+      </div>
+      <div class="actions history">
+        <button id="undo" type="button" aria-keyshortcuts="Control+Z Meta+Z" disabled>Undo</button>
+        <button id="redo" type="button" aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z" disabled>Redo</button>
+        <button id="discard" type="button" disabled>Discard preview</button>
+      </div>
+      <div class="actions">
+        <button id="publish" class="primary" type="button" disabled>Publish</button>
+        <button id="remove" class="danger" type="button" disabled>Remove selected road</button>
+      </div>
+      <p id="status" role="status" aria-live="polite">Loading the shared road network…</p>
+    </aside>
+  </main>
+  <script type="module" src="./road-manager.js?v=ride-balance1"></script>
+</body>
+</html>
